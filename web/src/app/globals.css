@@ -57,6 +57,37 @@ button:disabled { cursor: not-allowed; }
 .panel-float { box-shadow: var(--shadow-float); }
 .card-shadow { box-shadow: var(--shadow-card); }
 .workspace-canvas { touch-action: none; }
+.scrollbar-none { scrollbar-width: none; }
+.scrollbar-none::-webkit-scrollbar { display: none; }
+.board-shell[data-board-theme="dark"] {
+  color-scheme: dark;
+  --primary: #79bbb6;
+  --primary-strong: #e4f2f0;
+  --accent: #54c4b8;
+  --accent-soft: #1c474c;
+  --panel: #1b454b;
+  --ink: #e4f2f0;
+  --muted-ink: #b2ccca;
+  --quiet-ink: #8caeac;
+  --app-bg: #102e34;
+  --line: #285158;
+  --line-strong: #3c686e;
+  background-color: #102e34;
+  color: var(--ink);
+}
+.board-shell[data-board-theme="dark"] > header,
+.board-shell[data-board-theme="dark"] .panel-float,
+.board-shell[data-board-theme="dark"] [class~="bg-white"],
+.board-shell[data-board-theme="dark"] [class~="bg-white/95"] {
+  background-color: #14383f;
+}
+.board-shell[data-board-theme="dark"] input:not([type="color"]):not([type="range"]),
+.board-shell[data-board-theme="dark"] textarea,
+.board-shell[data-board-theme="dark"] select {
+  background-color: #102e34;
+  color: var(--ink);
+}
+.board-shell[data-board-theme="dark"] .workspace-canvas { background: #fff; }
 .sr-only {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;

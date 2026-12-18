@@ -2,18 +2,20 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
-  ArrowLeft, Check, Circle, Cloud, Download, Eraser, FileUp, Hand, Highlighter,
-  Maximize, Minus, MousePointer2, PenLine, Plus, Redo2, RectangleHorizontal,
-  Save, StickyNote, Type, Undo2, X,
+  ArrowLeft, Check, Circle, Cloud, Copy, Download, Eraser, FileUp, Hand, Highlighter,
+  Layers2, LockKeyhole, Maximize, Minus, Moon, MousePointer2, Palette,
+  PenLine, Plus, Redo2, RectangleHorizontal, Save, Slash, StickyNote, Sun, Type,
+  Undo2, UnlockKeyhole, X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { AirWritingControl } from "@/components/board/air-writing-control";
-import { CanvasSurface, type CanvasTool, type WhiteboardHandle } from "@/components/board/canvas-surface";
+import { CanvasSurface, type CanvasTool, type SensitivityPreset, type WhiteboardHandle } from "@/components/board/canvas-surface";
 import { BrandLogo } from "@/components/layout/brand-logo";
 import { Button } from "@/components/ui/button";
 import { parseBoardFile, serializeBoardFile, type BoardDocument, type BoardObject, type TextObject } from "@/lib/board-document";
+import { orderedItemIndices } from "@/lib/canvas-renderer";
 import { createTemplateDocument } from "@/lib/board-templates";
 import { createLocalBoard, getBoard, saveBoard } from "@/lib/board-store";
 
@@ -27,7 +29,21 @@ const TOOLBAR: { id: CanvasTool; label: string; shortcut?: string; icon: LucideI
   { id: "text", label: "Text", shortcut: "T", icon: Type },
   { id: "rectangle", label: "Rectangle", shortcut: "R", icon: RectangleHorizontal },
   { id: "ellipse", label: "Ellipse", shortcut: "O", icon: Circle },
+  { id: "line", label: "Line", shortcut: "L", icon: Slash },
 ];
+
+function subscribeBoardTheme(listener: () => void) {
+  window.addEventListener("likhio-board-theme-change", listener);
+  return () => window.removeEventListener("likhio-board-theme-change", listener);
+}
+
+function getBoardThemeSnapshot() {
+  return window.localStorage.getItem("likhio-board-theme") === "dark";
+}
+
+function getServerBoardThemeSnapshot() {
+  return false;
+}
 
 export function BoardEditor() {
   const params = useParams<{ id: string }>();
@@ -45,12 +61,16 @@ export function BoardEditor() {
   const [tool, setTool] = useState<CanvasTool>("pen");
   const [inkColor, setInkColor] = useState("#173c45");
   const [inkWidth, setInkWidth] = useState(4);
-  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+  const [selectedIndices, setSelectedIndices] = useState<number[]>([]);
   const [zoom, setZoom] = useState(1);
   const [textPoint, setTextPoint] = useState<{ x: number; y: number } | null>(null);
   const [textValue, setTextValue] = useState("");
   const [presentation, setPresentation] = useState(false);
   const [error, setError] = useState("");
+  const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
+  const darkTheme = useSyncExternalStore(subscribeBoardTheme, getBoardThemeSnapshot, getServerBoardThemeSnapshot);
+  const [sensitivity, setSensitivity] = useState<SensitivityPreset>("natural");
+  const clipboard = useRef<BoardObject[]>([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -94,6 +114,7 @@ export function BoardEditor() {
     };
   }, [board, boardId, loading]);
 
+  const selectedIndex = selectedIndices.length === 1 ? selectedIndices[0] : null;
   const selected = useMemo(() => selectedIndex === null ? null : board?.items[selectedIndex] ?? null, [board, selectedIndex]);
 
   const applyEdit = useCallback((next: BoardDocument) => {
@@ -116,7 +137,7 @@ export function BoardEditor() {
     redoStack.current.push(structuredClone(current));
     boardRef.current = previous;
     setBoard(previous);
-    setSelectedIndex(null);
+    setSelectedIndices([]);
   }, []);
 
   const redo = useCallback(() => {
@@ -128,6 +149,90 @@ export function BoardEditor() {
     setBoard(next);
   }, []);
 
+  function selectedObjectSet(source = boardRef.current) {
+    return source ? new Set(selectedIndices.filter((index) => index >= 0 && index < source.items.length)) : new Set<number>();
+  }
+
+  function removeSelected() {
+    const current = boardRef.current;
+    if (!current || !selectedIndices.length) return;
+    const selectedSet = selectedObjectSet(current);
+    applyEdit({ ...current, items: current.items.filter((_, index) => !selectedSet.has(index)) });
+    setSelectedIndices([]);
+  }
+
+  function copySelected() {
+    const current = boardRef.current;
+    if (!current) return;
+    const selectedSet = selectedObjectSet(current);
+    clipboard.current = current.items.filter((_, index) => selectedSet.has(index)).map((item) => structuredClone(item));
+  }
+
+  function pasteObjects() {
+    const current = boardRef.current;
+    if (!current || clipboard.current.length === 0) return;
+    const ordered = orderedItemIndices(current.items).map((index) => current.items[index]);
+    const groupCopies = new Map<string, string>();
+    const copies = clipboard.current.map((item) => {
+      const group = item.group_id ? (groupCopies.get(item.group_id) ?? crypto.randomUUID()) : undefined;
+      if (item.group_id && group) groupCopies.set(item.group_id, group);
+      return { ...structuredClone(item), position: [item.position[0] + 28, item.position[1] + 28], group_id: group } as BoardObject;
+    });
+    const nextItems = [...ordered, ...copies].map((item, index) => ({ ...item, layer: index } as BoardObject));
+    applyEdit({ ...current, items: nextItems });
+    setSelectedIndices(copies.map((_, index) => ordered.length + index));
+  }
+
+  function duplicateSelected() {
+    copySelected();
+    pasteObjects();
+  }
+
+  function groupSelected() {
+    const current = boardRef.current;
+    if (!current || selectedIndices.length < 2) return;
+    const selectedSet = selectedObjectSet(current);
+    const groupId = crypto.randomUUID();
+    applyEdit({ ...current, items: current.items.map((item, index) => selectedSet.has(index) ? { ...item, group_id: groupId } as BoardObject : item) });
+  }
+
+  function ungroupSelected() {
+    const current = boardRef.current;
+    if (!current) return;
+    const selectedSet = selectedObjectSet(current);
+    applyEdit({ ...current, items: current.items.map((item, index) => {
+      if (!selectedSet.has(index)) return item;
+      const { group_id: _groupId, ...rest } = item;
+      return rest as BoardObject;
+    }) });
+  }
+
+  function toggleLockSelected() {
+    const current = boardRef.current;
+    if (!current || !selectedIndices.length) return;
+    const selectedSet = selectedObjectSet(current);
+    const unlock = current.items.filter((_, index) => selectedSet.has(index)).every((item) => item.locked);
+    applyEdit({ ...current, items: current.items.map((item, index) => selectedSet.has(index) ? { ...item, locked: !unlock } as BoardObject : item) });
+  }
+
+  function changeLayer(toFront: boolean) {
+    const current = boardRef.current;
+    if (!current || selectedIndices.length === 0) return;
+    const selectedSet = selectedObjectSet(current);
+    const order = orderedItemIndices(current.items);
+    const selected = order.filter((index) => selectedSet.has(index));
+    const remaining = order.filter((index) => !selectedSet.has(index));
+    const nextOrder = toFront ? [...remaining, ...selected] : [...selected, ...remaining];
+    const items = nextOrder.map((index, layer) => ({ ...current.items[index], layer } as BoardObject));
+    applyEdit({ ...current, items });
+    setSelectedIndices(nextOrder.flatMap((oldIndex, newIndex) => selectedSet.has(oldIndex) ? [newIndex] : []));
+  }
+
+  function openContextMenu(x: number, y: number, hitIndex: number | null) {
+    if (hitIndex !== null && !selectedIndices.includes(hitIndex)) setSelectedIndices([hitIndex]);
+    setContextMenu({ x: Math.min(x, window.innerWidth - 210), y: Math.min(y, window.innerHeight - 360) });
+  }
+
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       const target = event.target as HTMLElement | null;
@@ -137,7 +242,15 @@ export function BoardEditor() {
         event.shiftKey ? redo() : undo();
       } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "y") {
         event.preventDefault(); redo();
-      } else if (!typing && (event.key === "Delete" || event.key === "Backspace") && selectedIndex !== null) {
+      } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "c" && !typing) {
+        event.preventDefault(); copySelected();
+      } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "v" && !typing) {
+        event.preventDefault(); pasteObjects();
+      } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "d" && !typing) {
+        event.preventDefault(); duplicateSelected();
+      } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "g" && !typing) {
+        event.preventDefault(); event.shiftKey ? ungroupSelected() : groupSelected();
+      } else if (!typing && (event.key === "Delete" || event.key === "Backspace") && selectedIndices.length > 0) {
         event.preventDefault(); removeSelected();
       } else if (!typing && event.key === "Escape" && presentation) {
         setPresentation(false);
@@ -149,13 +262,7 @@ export function BoardEditor() {
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [presentation, redo, selectedIndex, undo]);
-
-  function removeSelected() {
-    if (selectedIndex === null || !boardRef.current) return;
-    applyEdit({ ...boardRef.current, items: boardRef.current.items.filter((_, index) => index !== selectedIndex) });
-    setSelectedIndex(null);
-  }
+  }, [presentation, redo, selectedIndices, undo]);
 
   function downloadFile(name: string, contents: BlobPart, mime: string) {
     const url = URL.createObjectURL(new Blob([contents], { type: mime }));
@@ -186,7 +293,7 @@ export function BoardEditor() {
     try {
       const imported = parseBoardFile(await file.text());
       applyEdit(imported);
-      setSelectedIndex(null);
+      setSelectedIndices([]);
       canvasRef.current?.fit();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "This board could not be imported.");
@@ -203,12 +310,23 @@ export function BoardEditor() {
     setBoard(next);
   }
 
+  function updatePaper(change: Partial<BoardDocument["board"]>) {
+    if (!boardRef.current) return;
+    applyEdit({ ...boardRef.current, board: { ...boardRef.current.board, ...change } });
+  }
+
+  function toggleBoardTheme() {
+    window.localStorage.setItem("likhio-board-theme", darkTheme ? "light" : "dark");
+    window.dispatchEvent(new Event("likhio-board-theme-change"));
+  }
+
   function createText(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!board || !textPoint || !textValue.trim()) { setTextPoint(null); return; }
-    const text: TextObject = { type: "text", text: textValue.trim(), position: [textPoint.x, textPoint.y], color: inkColor, font_family: "Manrope", font_size: 24 };
+    const layer = board.items.reduce((highest, item, index) => Math.max(highest, item.layer ?? index), -1) + 1;
+    const text: TextObject = { type: "text", text: textValue.trim(), position: [textPoint.x, textPoint.y], color: inkColor, font_family: "Manrope", font_size: 24, layer };
     applyEdit({ ...board, items: [...board.items, text] });
-    setSelectedIndex(board.items.length);
+    setSelectedIndices([board.items.length]);
     setTextPoint(null);
     setTextValue("");
   }
@@ -234,18 +352,18 @@ export function BoardEditor() {
   if (loadError || !board) return <div className="grid min-h-dvh place-items-center bg-[var(--app-bg)] p-5"><div className="max-w-md rounded-2xl border border-[var(--line)] bg-white p-7 text-center"><h1 className="text-lg font-semibold">Board unavailable</h1><p className="mt-2 text-sm leading-6 text-[var(--muted-ink)]">{loadError || "This board could not be opened."}</p><Button asChild variant="primary" className="mt-5"><Link href="/workspace"><ArrowLeft size={15} />Back to workspace</Link></Button></div></div>;
 
   return (
-    <main className={`fixed inset-0 flex min-h-[320px] flex-col overflow-hidden bg-white text-[var(--ink)] ${presentation ? "presentation-mode" : ""}`}>
-      {!presentation && <header className="relative z-20 flex h-[62px] shrink-0 items-center justify-between border-b border-[var(--line)] bg-white px-3 sm:px-5">
-        <div className="flex min-w-0 items-center gap-2 sm:gap-4">
+    <main data-board-theme={darkTheme ? "dark" : "light"} className={`board-shell fixed inset-0 flex min-h-[320px] flex-col overflow-hidden bg-white text-[var(--ink)] ${presentation ? "presentation-mode" : ""}`}>
+      {!presentation && <header className="relative z-20 flex h-[62px] shrink-0 items-center justify-between border-b border-[var(--line)] bg-white px-3 max-sm:h-[100px] max-sm:flex-col max-sm:items-stretch max-sm:justify-center max-sm:gap-1 max-sm:px-2 max-sm:py-1 sm:px-5">
+        <div className="flex min-w-0 items-center gap-2 max-sm:w-full max-sm:justify-between max-sm:gap-1 sm:gap-4">
           <Link href="/workspace" aria-label="Back to workspace" className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-[var(--muted-ink)] hover:bg-[var(--accent-soft)] hover:text-[var(--primary)]"><ArrowLeft size={17} aria-hidden="true" /></Link>
           <BrandLogo compact />
           <span className="hidden h-7 w-px bg-[var(--line)] sm:block" />
-          <label className="min-w-0"><span className="sr-only">Board title</span><input aria-label="Board title" value={board.title} onChange={(event) => updateTitle(event.target.value)} className="w-full max-w-[230px] truncate rounded-lg border border-transparent bg-transparent px-2 py-1.5 text-sm font-semibold text-[var(--primary-strong)] outline-none hover:border-[var(--line)] focus:border-[var(--accent)] sm:text-[15px]" /></label>
+          <label className="min-w-0 flex-1 sm:flex-none"><span className="sr-only">Board title</span><input aria-label="Board title" value={board.title} onChange={(event) => updateTitle(event.target.value)} className="w-full max-w-[130px] truncate rounded-lg border border-transparent bg-transparent px-1 py-1.5 text-xs font-semibold text-[var(--primary-strong)] outline-none hover:border-[var(--line)] focus:border-[var(--accent)] sm:max-w-[230px] sm:px-2 sm:text-[15px]" /></label>
           <span className="hidden items-center gap-1.5 text-[11px] text-[var(--quiet-ink)] lg:flex"><Cloud size={14} aria-hidden="true" />{status}</span>
         </div>
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          <div className="hidden items-center gap-1 sm:flex"><Button variant="ghost" size="icon" aria-label="Undo" title="Undo (Ctrl+Z)" onClick={undo}><Undo2 size={17} /></Button><Button variant="ghost" size="icon" aria-label="Redo" title="Redo (Ctrl+Y)" onClick={redo}><Redo2 size={17} /></Button></div>
-          <AirWritingControl canvasRef={canvasRef} />
+        <div className="flex shrink-0 items-center gap-1.5 max-sm:w-full max-sm:justify-end sm:gap-2">
+          <div className="flex items-center gap-1"><Button variant="ghost" size="icon" aria-label="Undo" title="Undo (Ctrl+Z)" onClick={undo}><Undo2 size={17} /></Button><Button variant="ghost" size="icon" aria-label="Redo" title="Redo (Ctrl+Y)" onClick={redo}><Redo2 size={17} /></Button></div>
+          <AirWritingControl canvasRef={canvasRef} sensitivity={sensitivity} onSensitivityChange={setSensitivity} />
           <details className="relative">
             <summary className="flex h-9 list-none items-center gap-1.5 rounded-xl border border-[var(--line)] px-3 text-xs font-semibold text-[var(--primary)] hover:bg-[var(--accent-soft)]"><Download size={14} aria-hidden="true" /><span className="hidden sm:inline">Export</span></summary>
             <div className="panel-float absolute right-0 top-11 z-30 w-48 rounded-xl border border-[var(--line)] bg-white p-1.5">
@@ -255,37 +373,61 @@ export function BoardEditor() {
             </div>
           </details>
           <input ref={importRef} className="sr-only" type="file" accept=".likhio,.json,application/json" aria-label="Import a Likhio project" onChange={(event) => void importFile(event.target.files?.[0])} />
-          <Button variant="secondary" size="icon" className="hidden sm:inline-flex" aria-label="Presentation mode" title="Presentation mode" onClick={() => void togglePresentation()}><Maximize size={16} /></Button>
+          <Button variant="ghost" size="icon" aria-label={darkTheme ? "Use light interface" : "Use dark interface"} title={darkTheme ? "Use light interface" : "Use dark interface"} onClick={toggleBoardTheme}>{darkTheme ? <Sun size={16} /> : <Moon size={16} />}</Button>
+          <Button variant="secondary" size="icon" aria-label="Presentation mode" title="Presentation mode" onClick={() => void togglePresentation()}><Maximize size={16} /></Button>
         </div>
       </header>}
 
       <section className="relative min-h-0 flex-1 overflow-hidden" aria-label="Whiteboard workspace">
-        <CanvasSurface ref={canvasRef} document={board} tool={tool} color={inkColor} strokeWidth={inkWidth} selectedIndex={selectedIndex} onSelect={setSelectedIndex} onDocumentChange={applyEdit} onTextRequest={(point) => { setTextPoint(point); setTextValue(""); }} onZoomChange={setZoom} />
+        <CanvasSurface ref={canvasRef} document={board} tool={tool} color={inkColor} strokeWidth={inkWidth} selectedIndices={selectedIndices} onSelect={setSelectedIndices} onDocumentChange={applyEdit} onTextRequest={(point) => { setTextPoint(point); setTextValue(""); }} onZoomChange={setZoom} onContextRequest={openContextMenu} sensitivity={sensitivity} />
 
         {!presentation && <>
-          <div className="panel-float absolute left-4 top-4 z-10 flex flex-col gap-1 rounded-2xl border border-[var(--line)] bg-white/95 p-1.5 md:left-5 md:top-5 md:p-2" role="toolbar" aria-label="Whiteboard tools">
-            {TOOLBAR.map(({ id, label, shortcut, icon: Icon }, index) => <button key={id} onClick={() => setTool(id)} aria-pressed={tool === id} aria-label={`${label}${shortcut ? `, ${shortcut}` : ""}`} title={`${label}${shortcut ? ` · ${shortcut}` : ""}`} className={`grid h-10 w-10 place-items-center rounded-xl transition-colors md:h-11 md:w-11 ${tool === id ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "text-[var(--muted-ink)] hover:bg-[#f5f9f8] hover:text-[var(--primary)]"}`}>
+          <div className="panel-float absolute left-4 top-4 z-10 flex flex-col gap-1 rounded-2xl border border-[var(--line)] bg-white/95 p-1.5 max-sm:left-1/2 max-sm:top-2 max-sm:max-w-[calc(100vw-24px)] max-sm:-translate-x-1/2 max-sm:flex-row max-sm:overflow-x-auto max-sm:scrollbar-none md:left-5 md:top-5 md:p-2" role="toolbar" aria-label="Whiteboard tools">
+            {TOOLBAR.map(({ id, label, shortcut, icon: Icon }, index) => <button key={id} onClick={() => setTool(id)} aria-pressed={tool === id} aria-label={`${label}${shortcut ? `, ${shortcut}` : ""}`} title={`${label}${shortcut ? ` · ${shortcut}` : ""}`} className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl transition-colors max-sm:h-9 max-sm:w-9 md:h-11 md:w-11 ${tool === id ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "text-[var(--muted-ink)] hover:bg-[#f5f9f8] hover:text-[var(--primary)]"}`}>
               <Icon size={18} strokeWidth={1.9} aria-hidden="true" />
               {index === 1 && <span className="sr-only">Hold Space while dragging to pan</span>}
             </button>)}
           </div>
 
-          <div className="panel-float absolute bottom-4 left-1/2 z-10 flex max-w-[calc(100vw-24px)] -translate-x-1/2 items-center gap-2 overflow-x-auto rounded-2xl border border-[var(--line)] bg-white/95 px-3 py-2 md:bottom-5 md:gap-3 md:px-4">
+          <div className="panel-float absolute bottom-3 left-1/2 z-10 flex max-w-[calc(100vw-24px)] -translate-x-1/2 items-center gap-2 overflow-x-auto rounded-2xl border border-[var(--line)] bg-white/95 px-2 py-2 scrollbar-none sm:bottom-5 sm:gap-3 sm:px-4">
             <span className="hidden whitespace-nowrap text-xs font-semibold text-[var(--primary)] sm:inline">{TOOLBAR.find((entry) => entry.id === tool)?.label ?? "Pen"}</span>
             <div className="flex shrink-0 items-center gap-1.5" aria-label="Ink color">
               {[["#173c45", "Deep teal"], ["#269c93", "Lagoon"], ["#597fb5", "Blue"], ["#7961bd", "Violet"], ["#d76a68", "Coral"], ["#d79b43", "Ochre"], ["#202629", "Charcoal"]].map(([value, name]) => <button key={value} type="button" onClick={() => setInkColor(value)} aria-label={`Ink color ${name}`} aria-pressed={inkColor === value} className={`h-6 w-6 shrink-0 rounded-full border-2 transition-transform ${inkColor === value ? "scale-110 border-white ring-2 ring-[var(--accent)]" : "border-white hover:scale-110"}`} style={{ backgroundColor: value }} />)}
             </div>
             <span className="h-6 w-px shrink-0 bg-[var(--line)]" />
-            <label className="flex min-w-[108px] items-center gap-2 text-[11px] text-[var(--muted-ink)]"><span>Width</span><input aria-label="Ink width" type="range" min="1" max="18" value={inkWidth} onChange={(event) => setInkWidth(Number(event.target.value))} className="w-[74px] accent-[var(--accent)]" /><span className="w-5 tabular-nums">{inkWidth}</span></label>
+            <label className="hidden min-w-[108px] items-center gap-2 text-[11px] text-[var(--muted-ink)] sm:flex"><span>Width</span><input aria-label="Ink width" type="range" min="1" max="18" value={inkWidth} onChange={(event) => setInkWidth(Number(event.target.value))} className="w-[74px] accent-[var(--accent)]" /><span className="w-5 tabular-nums">{inkWidth}</span></label>
+            <span className="h-6 w-px shrink-0 bg-[var(--line)]" />
+            <details className="relative shrink-0">
+              <summary aria-label="Customize board paper" title="Customize board paper" className="grid h-9 w-9 list-none place-items-center rounded-xl text-[var(--muted-ink)] hover:bg-[var(--accent-soft)] hover:text-[var(--primary)]"><Palette size={16} aria-hidden="true" /></summary>
+              <div className="panel-float absolute bottom-11 left-1/2 z-30 w-[min(280px,calc(100vw-24px))] -translate-x-1/2 rounded-xl border border-[var(--line)] bg-white p-4">
+                <h2 className="text-xs font-semibold text-[var(--primary)]">Board paper</h2>
+                <label className="mt-3 flex items-center justify-between gap-3 text-xs text-[var(--muted-ink)]">Ink width <input aria-label="Ink width" type="range" min="1" max="18" value={inkWidth} onChange={(event) => setInkWidth(Number(event.target.value))} className="w-28 accent-[var(--accent)]" /></label>
+                <label className="mt-3 flex items-center justify-between text-xs text-[var(--muted-ink)]">Canvas color<input aria-label="Canvas background color" type="color" value={board.board.background_color.length === 9 ? `#${board.board.background_color.slice(3)}` : board.board.background_color} onChange={(event) => updatePaper({ background_color: `#ff${event.target.value.slice(1)}` })} className="h-8 w-12 cursor-pointer rounded border-0 bg-transparent" /></label>
+                <label className="mt-3 flex items-center justify-between gap-3 text-xs text-[var(--muted-ink)]">Pattern<select aria-label="Canvas pattern" value={board.board.pattern} onChange={(event) => updatePaper({ pattern: event.target.value })} className="h-9 min-w-32 rounded-lg border border-[var(--line)] bg-white px-2 text-xs text-[var(--ink)]"><option value="plain">Plain</option><option value="dots">Dots</option><option value="small-grid">Small grid</option><option value="large-grid">Large grid</option><option value="ruled">Ruled</option><option value="graph">Graph</option><option value="math">Math</option><option value="isometric">Isometric</option></select></label>
+                <label className="mt-3 flex items-center justify-between gap-3 text-xs text-[var(--muted-ink)]">Pattern color<input aria-label="Pattern color" type="color" value={board.board.pattern_color.length === 9 ? `#${board.board.pattern_color.slice(3)}` : board.board.pattern_color} onChange={(event) => updatePaper({ pattern_color: `#ff${event.target.value.slice(1)}` })} className="h-8 w-12 cursor-pointer rounded border-0 bg-transparent" /></label>
+              </div>
+            </details>
           </div>
 
-          <div className="panel-float absolute bottom-5 right-4 z-10 hidden items-center gap-1 rounded-2xl border border-[var(--line)] bg-white/95 p-1 sm:flex md:right-5">
+          <div className="panel-float absolute bottom-[98px] right-3 z-10 flex items-center gap-0.5 rounded-2xl border border-[var(--line)] bg-white/95 p-1 sm:bottom-5 sm:right-4 sm:gap-1 md:right-5">
             <Button variant="ghost" size="icon" aria-label="Zoom out" onClick={() => canvasRef.current?.zoomBy(1 / 1.18)}><Minus size={15} /></Button>
             <button aria-label="Zoom level; fit board to view" onClick={() => canvasRef.current?.fit()} className="min-w-[54px] rounded-lg px-1 py-2 text-center text-[11px] font-semibold tabular-nums text-[var(--muted-ink)]">{Math.round(zoom * 100)}%</button>
             <Button variant="ghost" size="icon" aria-label="Zoom in" onClick={() => canvasRef.current?.zoomBy(1.18)}><Plus size={15} /></Button>
           </div>
 
-          {selected && <Inspector key={selectedIndex} item={selected} onChange={updateSelected} onDelete={removeSelected} onClose={() => setSelectedIndex(null)} />}
+          {selectedIndices.length > 1 && <aside className="panel-float absolute right-4 top-4 z-20 w-[min(270px,calc(100vw-32px))] rounded-2xl border border-[var(--line)] bg-white p-4 md:right-5 md:top-5" aria-label="Multiple selection settings"><div className="flex items-center justify-between"><h2 className="text-xs font-semibold text-[var(--primary)]">{selectedIndices.length} objects selected</h2><button onClick={() => setSelectedIndices([])} aria-label="Clear selection" className="grid h-8 w-8 place-items-center rounded-lg hover:bg-[var(--accent-soft)]"><X size={15} /></button></div><div className="mt-3 grid grid-cols-2 gap-2"><Button size="small" variant="secondary" onClick={copySelected}><Copy size={14} />Copy</Button><Button size="small" variant="secondary" onClick={toggleLockSelected}>{board.items.filter((_, index) => selectedIndices.includes(index)).every((item) => item.locked) ? <UnlockKeyhole size={14} /> : <LockKeyhole size={14} />}Lock</Button><Button size="small" variant="secondary" onClick={() => changeLayer(true)}><Layers2 size={14} />To front</Button><Button size="small" variant="danger" onClick={removeSelected}><Eraser size={14} />Delete</Button></div></aside>}
+          {selected && <Inspector key={selectedIndex} item={selected} onChange={updateSelected} onDelete={removeSelected} onClose={() => setSelectedIndices([])} onLock={toggleLockSelected} onFront={() => changeLayer(true)} onBack={() => changeLayer(false)} />}
+          {contextMenu && <><button className="fixed inset-0 z-40 cursor-default" aria-label="Close object menu" onClick={() => setContextMenu(null)} /><div role="menu" aria-label="Object actions" className="panel-float fixed z-50 w-[202px] rounded-xl border border-[var(--line)] bg-white p-1.5" style={{ left: contextMenu.x, top: contextMenu.y }}>
+            <ContextAction label="Copy" shortcut="Ctrl+C" disabled={!selectedIndices.length} onClick={() => { copySelected(); setContextMenu(null); }} />
+            <ContextAction label="Duplicate" shortcut="Ctrl+D" disabled={!selectedIndices.length} onClick={() => { duplicateSelected(); setContextMenu(null); }} />
+            <ContextAction label="Group" shortcut="Ctrl+G" disabled={selectedIndices.length < 2} onClick={() => { groupSelected(); setContextMenu(null); }} />
+            <ContextAction label="Ungroup" shortcut="Ctrl+Shift+G" disabled={!selectedIndices.some((index) => board.items[index]?.group_id)} onClick={() => { ungroupSelected(); setContextMenu(null); }} />
+            <div className="my-1 border-t border-[var(--line)]" />
+            <ContextAction label={board.items.filter((_, index) => selectedIndices.includes(index)).every((item) => item.locked) ? "Unlock" : "Lock"} disabled={!selectedIndices.length} onClick={() => { toggleLockSelected(); setContextMenu(null); }} />
+            <ContextAction label="Bring to front" disabled={!selectedIndices.length} onClick={() => { changeLayer(true); setContextMenu(null); }} />
+            <ContextAction label="Send to back" disabled={!selectedIndices.length} onClick={() => { changeLayer(false); setContextMenu(null); }} />
+            <ContextAction label="Delete" shortcut="Del" destructive disabled={!selectedIndices.length} onClick={() => { removeSelected(); setContextMenu(null); }} />
+          </div></>}
           {error && <div role="alert" className="panel-float absolute bottom-[76px] left-4 z-20 max-w-[min(420px,calc(100vw-32px))] rounded-xl border border-rose-200 bg-white px-4 py-3 text-xs leading-5 text-rose-900 md:bottom-5 md:left-auto md:right-5">{error}</div>}
           <span className="sr-only" aria-live="polite">{status}</span>
         </>}
@@ -306,17 +448,23 @@ export function BoardEditor() {
   );
 }
 
-function Inspector({ item, onChange, onDelete, onClose }: { item: BoardObject; onChange: (change: Partial<BoardObject>) => void; onDelete: () => void; onClose: () => void }) {
+function Inspector({ item, onChange, onDelete, onClose, onLock, onFront, onBack }: { item: BoardObject; onChange: (change: Partial<BoardObject>) => void; onDelete: () => void; onClose: () => void; onLock: () => void; onFront: () => void; onBack: () => void }) {
   return <aside className="panel-float absolute right-4 top-4 z-20 w-[min(270px,calc(100vw-32px))] rounded-2xl border border-[var(--line)] bg-white p-4 md:right-5 md:top-5" aria-label="Selection settings">
     <div className="flex items-center justify-between"><h2 className="text-xs font-semibold text-[var(--primary)]">Selection</h2><button onClick={onClose} aria-label="Close selection settings" className="grid h-8 w-8 place-items-center rounded-lg hover:bg-[var(--accent-soft)]"><X size={15} /></button></div>
+    <div className="mt-2 grid grid-cols-3 gap-1.5"><Button size="small" variant="secondary" title={item.locked ? "Unlock object" : "Lock object"} onClick={onLock}>{item.locked ? <UnlockKeyhole size={14} /> : <LockKeyhole size={14} />}{item.locked ? "Unlock" : "Lock"}</Button><Button size="small" variant="secondary" title="Bring to front" onClick={onFront}><Layers2 size={14} />Front</Button><Button size="small" variant="secondary" title="Send to back" onClick={onBack}><Layers2 className="rotate-180" size={14} />Back</Button></div>
+    <label className="mt-3 flex items-center justify-between text-[11px] font-medium text-[var(--muted-ink)]">Rotation<input aria-label="Object rotation in degrees" type="number" min="-360" max="360" step="1" value={item.rotation ?? 0} onChange={(event) => onChange({ rotation: Number(event.target.value) })} className="h-8 w-20 rounded-lg border border-[var(--line)] px-2 text-right text-xs text-[var(--ink)]" /></label>
     {item.type === "text" ? <TextInspector item={item} onChange={onChange} /> : <StrokeInspector item={item} onChange={onChange} />}
     <Button variant="danger" size="small" className="mt-4 w-full" onClick={onDelete}><Eraser size={14} />Delete selection</Button>
   </aside>;
 }
 
+function ContextAction({ label, shortcut, disabled = false, destructive = false, onClick }: { label: string; shortcut?: string; disabled?: boolean; destructive?: boolean; onClick: () => void }) {
+  return <button role="menuitem" disabled={disabled} onClick={onClick} className={`flex min-h-9 w-full items-center justify-between gap-3 rounded-lg px-3 text-left text-xs font-medium disabled:cursor-not-allowed disabled:opacity-40 ${destructive ? "text-rose-800 hover:bg-rose-50" : "text-[var(--ink)] hover:bg-[var(--accent-soft)]"}`}><span>{label}</span>{shortcut && <span className="text-[10px] text-[var(--quiet-ink)]">{shortcut}</span>}</button>;
+}
+
 function TextInspector({ item, onChange }: { item: TextObject; onChange: (change: Partial<BoardObject>) => void }) {
   const [value, setValue] = useState(item.text);
-  return <div className="mt-3"><label className="text-[11px] font-medium text-[var(--muted-ink)]">Text<textarea value={value} onChange={(event) => setValue(event.target.value)} rows={4} className="mt-1.5 w-full resize-y rounded-lg border border-[var(--line)] p-2 text-xs leading-5 outline-none focus:border-[var(--accent)]" /></label><Button size="small" variant="accent" className="mt-2 w-full" onClick={() => onChange({ text: value })}>Update text</Button>{item.background_color && <label className="mt-3 flex items-center justify-between text-[11px] font-medium text-[var(--muted-ink)]">Note color<input aria-label="Sticky note color" type="color" value={item.background_color.length === 9 ? `#${item.background_color.slice(3)}` : item.background_color} onChange={(event) => onChange({ background_color: `#ff${event.target.value.slice(1)}` })} className="h-8 w-12 cursor-pointer rounded border-0 bg-transparent" /></label>}</div>;
+  return <div className="mt-3"><label className="text-[11px] font-medium text-[var(--muted-ink)]">Text<textarea value={value} onChange={(event) => setValue(event.target.value)} rows={4} className="mt-1.5 w-full resize-y rounded-lg border border-[var(--line)] p-2 text-xs leading-5 outline-none focus:border-[var(--accent)]" /></label><Button size="small" variant="accent" className="mt-2 w-full" onClick={() => onChange({ text: value })}>Update text</Button><label className="mt-3 flex items-center justify-between text-[11px] font-medium text-[var(--muted-ink)]">Font size<input aria-label="Text font size" type="number" min="8" max="256" value={item.font_size} onChange={(event) => onChange({ font_size: Number(event.target.value) })} className="h-8 w-20 rounded-lg border border-[var(--line)] px-2 text-right text-xs text-[var(--ink)]" /></label><label className="mt-3 block text-[11px] font-medium text-[var(--muted-ink)]">Text width<input aria-label="Text width" type="range" min="32" max="1200" value={item.text_width ?? 320} onChange={(event) => onChange({ text_width: Number(event.target.value) })} className="mt-2 w-full accent-[var(--accent)]" /></label>{item.background_color && <label className="mt-3 flex items-center justify-between text-[11px] font-medium text-[var(--muted-ink)]">Note color<input aria-label="Sticky note color" type="color" value={item.background_color.length === 9 ? `#${item.background_color.slice(3)}` : item.background_color} onChange={(event) => onChange({ background_color: `#ff${event.target.value.slice(1)}` })} className="h-8 w-12 cursor-pointer rounded border-0 bg-transparent" /></label>}</div>;
 }
 
 function StrokeInspector({ item, onChange }: { item: Exclude<BoardObject, TextObject>; onChange: (change: Partial<BoardObject>) => void }) {

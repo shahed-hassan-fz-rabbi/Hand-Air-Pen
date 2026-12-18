@@ -150,8 +150,8 @@ export function WorkspaceDashboard() {
             </div>
           ) : <div className="mt-8 rounded-2xl border border-dashed border-[var(--line-strong)] bg-white/70 px-6 py-14 text-center">
             <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-[var(--accent-soft)] text-[var(--primary)]">{view === "trash" ? <Trash2 size={20} /> : <FolderOpen size={20} />}</div>
-            <h2 className="mt-4 text-base font-semibold text-[var(--primary-strong)]">{view === "trash" ? "Nothing in the trash" : view === "starred" ? "No starred boards yet" : "No boards match that search"}</h2>
-            <p className="mx-auto mt-2 max-w-[360px] text-sm leading-6 text-[var(--muted-ink)]">{view === "starred" ? "Star a board to keep it close at hand." : view === "trash" ? "Deleted boards will appear here so you can bring them back." : "Try another title, or open a fresh board and start putting ideas down."}</p>
+            <h2 className="mt-4 text-base font-semibold text-[var(--primary-strong)]">{view === "trash" ? "Nothing in the trash" : view === "starred" ? "No starred boards yet" : search.trim() ? "No boards match that search" : "Your workspace is ready"}</h2>
+            <p className="mx-auto mt-2 max-w-[360px] text-sm leading-6 text-[var(--muted-ink)]">{view === "starred" ? "Star a board to keep it close at hand." : view === "trash" ? "Deleted boards will appear here so you can bring them back." : search.trim() ? "Try another title, or clear the search to see all of your boards." : "Create a board to start collecting ideas, sketches, and notes."}</p>
             {view === "recent" && <Button variant="primary" className="mt-5" onClick={() => void create()}><Plus size={15} aria-hidden="true" />Create board</Button>}
           </div>}
           <div className="mt-10 text-xs text-[var(--quiet-ink)]">Boards in this guest workspace are stored on this device. <Link href="/" className="font-semibold text-[var(--primary)] hover:underline">About Likhio <ArrowUpRight className="inline" size={12} /></Link></div>

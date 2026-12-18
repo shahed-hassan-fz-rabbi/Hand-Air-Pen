@@ -7,8 +7,8 @@ Status reflects code checked into the current branch. See [FEATURE_MATRIX.md](FE
 The web application is the primary product surface. The existing Windows desktop application remains supported, and both platforms use the versioned `.likhio` document contract. Only the checked items below are implemented; cloud and production services are not implied by the local browser prototype.
 
 1. **Shared design system — partial:** [x] Brand assets, Mist & Lagoon tokens, Manrope/Hind Siliguri, and Lucide are shared in the browser package. [ ] Complete component, accessibility, and responsive-state coverage.
-2. **Functional browser whiteboard — partial:** [x] Guest workspace, Canvas 2D ink/shapes/text/stickies, navigation, local save/history, and export. [ ] Multi-select transforms, lasso, alignment, connectors, PDF import, robust crash recovery, and thousands-object profiling.
-3. **Browser AI Air Writing — partial:** [x] Local MediaPipe Tasks Vision worker, explicit camera start, filter, and canvas transform integration. [ ] Physical browser/hardware validation, calibration, gesture safeguards, and real handwriting tuning.
+2. **Functional browser whiteboard — partial:** [x] Guest workspace, Canvas 2D ink/shapes/text/stickies, navigation, local save/history, export, multi-select/lasso, resize/rotate handles, copy/paste/duplicate, grouping, locking, layer order, and contextual actions. [ ] Smart guides, grid snapping, connectors, PDF import, robust crash recovery, and thousands-object profiling.
+3. **Browser AI Air Writing — partial:** [x] Local MediaPipe Tasks Vision worker, explicit camera start, adaptive filter, view-transform mapping, sensitivity presets, and local diagnostics panel. [ ] Physical browser/hardware validation, personal calibration, stronger gesture safeguards, and real handwriting tuning.
 4. **Marketing website — partial:** [x] Branded homepage linked to the working product. [ ] Feature pages, template gallery, education, pricing, downloads, tutorials, FAQ, contact, and legal content.
 5. **Authentication and dashboard — partial:** [x] Local guest dashboard with recent/starred/search/trash views. [ ] Account, team, permission, and subscription flows.
 6. **Cloud board storage — planned:** [ ] PostgreSQL metadata, S3-compatible board assets, Redis where useful, safe sync, and recovery.
@@ -38,17 +38,21 @@ The package is a working local-first prototype. It is not yet an account-based S
 
 ## Milestone 2 — Selection and object editing
 
-- [ ] Add one undoable transform command for multi-object move, resize, rotate, duplicate, group, lock, and z-order changes.
-- [ ] Add lasso selection, transform handles, snap-to-grid, alignment guides, copy/paste, and context menus.
+- [x] Add browser multi-object move, resize, rotate, duplicate, group, lock, layer ordering, contextual actions, and keyboard copy/paste.
+- [x] Add browser lasso selection and transform handles; add desktop undoable multi-object move and right-click duplicate/group/lock/layer/delete actions.
+- [ ] Add desktop resize/rotate handles, snap-to-grid, smart alignment guides, and keyboard clipboard actions.
+- [ ] Validate grouped-object behavior and editing metadata in repeated desktop/browser round trips.
 - [ ] Expand the tool model for sticky notes, connectors/arrows, tables, mind maps, flowcharts, Kanban, and frames.
 - [ ] Keep tools discoverable through progressive disclosure and contextual controls.
 
 ## Milestone 3 — Air writing quality
 
 - [x] Keep Air Pen strokes in the shared coordinate and object-history systems at all zoom levels (delivered with Milestone 1).
+- [x] Add browser Natural/Smooth/Precision filter presets and opt-in live diagnostics for camera, tracking, rendering, confidence, latency, gesture, and fingertip coordinates.
 - [ ] Improve gesture guards, shape recognition, calibration, and jitter/stroke-end behavior using consented writing traces.
 - [ ] Evaluate Bengali and English handwriting recognition with held-out data before selecting offline models.
 - [ ] Profile camera-to-ink latency and frame drops on representative low-end laptops.
+- [ ] Run a real-camera walkthrough on the target laptop with explicit camera permission; do not treat synthetic landmark tests as camera validation.
 
 ## Milestone 4 — Frames, templates, documents, and teaching
 

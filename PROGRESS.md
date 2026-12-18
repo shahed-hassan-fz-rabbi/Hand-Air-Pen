@@ -1,5 +1,16 @@
 # Progress
 
+## 2026-12-18 — Professional product refinement
+
+- Reviewed the desktop and browser implementations against `FEATURE_MATRIX.md`, `ROADMAP.md`, existing test records, and current screens. The web application remains local-first; account, cloud, collaboration, and paid services are not present.
+- Improved browser object editing: multi-selection, lasso, resize and rotate handles, duplicate/copy/paste, grouping, locking, layer order, keyboard delete, and contextual object controls. Added desktop batch movement history and right-click duplicate, group/ungroup, lock/unlock, layer ordering, and delete actions.
+- Extended `.likhio` objects with optional rotation, lock, group, and layer fields. Added a shared fixture that round-trips through browser and desktop codecs.
+- Added Air Writing Natural/Smooth/Precision presets and local diagnostics for camera, tracking, rendering, confidence, processing time, gesture, and raw/filtered fingertip position. Camera permission remains explicit and frames stay local.
+- Refined mobile whiteboard docks, contextual controls, theme and paper settings, fullscreen affordance, and dashboard empty/search states. Fixed the canvas animation cleanup path that prevented the first saved objects from painting after React Strict Mode remounted the board.
+- Responsive review was performed on the production web build at 1280×720, 820×1180, and a true 390×844 browser viewport. The phone-width board header now uses two rows so the actions fit. Before/after desktop captures are saved in `docs/screenshots/refinement/`; the live mobile/tablet checks were not exported as files.
+- Verification: 29 Python tests, 11 browser tests, Python compileall, browser lint/typecheck/build, and `npm audit --audit-level=low` passed. No webcam was activated; camera FPS/latency and handwriting quality are not claimed as physically tested.
+- Remaining: evaluate the small fit-to-view scale on dense boards at phone width; measure target-hardware resource use; add desktop resize/rotate handles, smart guides, and snapping; continue cloud/SaaS work in roadmap order. The installer was rebuilt and smoke-installed from this tree.
+
 ## 2026-12-18 — Web-first browser product slice
 
 - Audited the existing Python/PySide6 Windows application before adding a separate Next.js/React/TypeScript browser package; the desktop app and its camera-independent ink core remain in place.

@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 from math import atan2, cos, floor, hypot, pi, sin
+from uuid import uuid4
 
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen, QPolygonF, QUndoCommand, QUndoStack
 from PySide6.QtWidgets import (
     QGraphicsItem, QGraphicsPathItem, QGraphicsScene, QGraphicsTextItem,
-    QGraphicsView,
+    QGraphicsView, QMenu,
 )
 
 from .coordinates import CanvasCoordinateMapper
@@ -22,7 +23,9 @@ class StrokeItem(QGraphicsPathItem):
     """An editable vector stroke or shape with portable point-based data."""
 
     def __init__(self, points: list[QPointF], color: str, width: float,
-                 opacity: float = 1.0, kind: str = "stroke", smoothing: float = 0.65):
+                 opacity: float = 1.0, kind: str = "stroke", smoothing: float = 0.65,
+                 rotation: float = 0.0, locked: bool = False,
+                 group_id: str | None = None, layer: float | None = None):
         super().__init__()
         self.points = [QPointF(p) for p in points]
         self.color = QColor(color)
@@ -30,12 +33,18 @@ class StrokeItem(QGraphicsPathItem):
         self.opacity_value = float(opacity)
         self.kind = kind
         self.smoothing = min(1.0, max(0.0, float(smoothing)))
+        self.rotation_degrees = float(rotation)
+        self.locked = bool(locked)
+        self.group_id = group_id
+        self.layer = float(layer) if layer is not None else None
         self.setOpacity(self.opacity_value)
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable, True)
-        self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable, True)
+        self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable, not self.locked)
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemSendsGeometryChanges, True)
-        self.setZValue(1)
+        self.setZValue(self.layer if self.layer is not None else 1)
         self.rebuild()
+        self.setTransformOriginPoint(self.boundingRect().center())
+        self.setRotation(self.rotation_degrees)
 
     def rebuild(self) -> None:
         path = QPainterPath()
@@ -93,7 +102,7 @@ class StrokeItem(QGraphicsPathItem):
         self.rebuild()
 
     def serialise(self) -> dict:
-        return {
+        record = {
             "type": self.kind,
             "points": [_qpoint(p) for p in self.points],
             "color": self.color.name(QColor.NameFormat.HexArgb),
@@ -101,7 +110,15 @@ class StrokeItem(QGraphicsPathItem):
             "opacity": self.opacity_value,
             "smoothing": self.smoothing,
             "position": _qpoint(self.pos()),
+            "layer": float(self.zValue()),
         }
+        if self.rotation_degrees:
+            record["rotation"] = self.rotation_degrees
+        if self.locked:
+            record["locked"] = True
+        if self.group_id:
+            record["group_id"] = self.group_id
+        return record
 
 
 class BoardTextItem(QGraphicsTextItem):
@@ -110,7 +127,9 @@ class BoardTextItem(QGraphicsTextItem):
     def __init__(self, text: str, position: QPointF, color: str = "#173C45",
                  font_family: str = "Manrope", font_size: int = 24,
                  background_color: str | None = None,
-                 text_width: float | None = None, padding: float = 14.0):
+                 text_width: float | None = None, padding: float = 14.0,
+                 rotation: float = 0.0, locked: bool = False,
+                 group_id: str | None = None, layer: float | None = None):
         super().__init__(text)
         self.text_color = QColor(color)
         self.font_family = font_family
@@ -118,6 +137,10 @@ class BoardTextItem(QGraphicsTextItem):
         self.background_color = QColor(background_color) if background_color else None
         self.text_width = max(32.0, float(text_width)) if text_width is not None else None
         self.padding = min(96.0, max(0.0, float(padding)))
+        self.rotation_degrees = float(rotation)
+        self.locked = bool(locked)
+        self.group_id = group_id
+        self.layer = float(layer) if layer is not None else None
         self.setDefaultTextColor(self.text_color)
         self.setFont(QFont(font_family, self.font_size))
         if self.background_color and self.background_color.isValid():
@@ -127,9 +150,11 @@ class BoardTextItem(QGraphicsTextItem):
         self.setPos(position)
         self.setTextInteractionFlags(Qt.TextInteractionFlag.NoTextInteraction)
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable, True)
-        self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable, True)
+        self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable, not self.locked)
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemSendsGeometryChanges, True)
-        self.setZValue(2)
+        self.setZValue(self.layer if self.layer is not None else 2)
+        self.setTransformOriginPoint(self.boundingRect().center())
+        self.setRotation(self.rotation_degrees)
 
     def paint(self, painter: QPainter, option, widget=None) -> None:
         if self.background_color and self.background_color.isValid():
@@ -148,11 +173,18 @@ class BoardTextItem(QGraphicsTextItem):
             "color": self.text_color.name(QColor.NameFormat.HexArgb),
             "font_family": self.font_family,
             "font_size": self.font_size,
+            "layer": float(self.zValue()),
         }
         if self.background_color and self.background_color.isValid():
             record["background_color"] = self.background_color.name(QColor.NameFormat.HexArgb)
             record["text_width"] = self.text_width or self.boundingRect().width()
             record["padding"] = self.padding
+        if self.rotation_degrees:
+            record["rotation"] = self.rotation_degrees
+        if self.locked:
+            record["locked"] = True
+        if self.group_id:
+            record["group_id"] = self.group_id
         return record
 
 
@@ -275,6 +307,23 @@ class DeleteItemCommand(QUndoCommand):
             self.scene.addItem(self.item)
 
 
+class DeleteItemsCommand(QUndoCommand):
+    def __init__(self, scene: BoardScene, items: list[QGraphicsItem]):
+        super().__init__("Delete selection")
+        self.scene = scene
+        self.items = list(items)
+
+    def redo(self) -> None:
+        for item in self.items:
+            if item.scene() is self.scene:
+                self.scene.removeItem(item)
+
+    def undo(self) -> None:
+        for item in self.items:
+            if item.scene() is None:
+                self.scene.addItem(item)
+
+
 class MoveItemCommand(QUndoCommand):
     def __init__(self, item: QGraphicsItem, old_pos: QPointF, new_pos: QPointF):
         super().__init__("Move selection")
@@ -285,6 +334,50 @@ class MoveItemCommand(QUndoCommand):
 
     def undo(self) -> None:
         self.item.setPos(self.old_pos)
+
+
+class MoveItemsCommand(QUndoCommand):
+    """Undo a single drag that moved several selected vector objects."""
+
+    def __init__(self, moves: list[tuple[QGraphicsItem, QPointF, QPointF]]):
+        super().__init__("Move selection")
+        self.moves = [(item, QPointF(old), QPointF(new)) for item, old, new in moves]
+
+    def redo(self) -> None:
+        for item, _old, new in self.moves:
+            item.setPos(new)
+
+    def undo(self) -> None:
+        for item, old, _new in self.moves:
+            item.setPos(old)
+
+
+class ItemStateCommand(QUndoCommand):
+    """Undoable lock, group, and layer changes for a selected set."""
+
+    def __init__(self, view: "CanvasView", states: list[tuple[QGraphicsItem, dict, dict]], label: str):
+        super().__init__(label)
+        self.view = view
+        self.states = [(item, dict(old), dict(new)) for item, old, new in states]
+
+    def _apply(self, state_index: int) -> None:
+        for item, old, new in self.states:
+            state = (new, old)[state_index]
+            if "locked" in state:
+                item.locked = state["locked"]
+                item.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable,
+                             self.view.tool == "select" and not state["locked"])
+            if "group_id" in state:
+                item.group_id = state["group_id"]
+            if "layer" in state:
+                item.layer = state["layer"]
+                item.setZValue(state["layer"])
+
+    def redo(self) -> None:
+        self._apply(0)
+
+    def undo(self) -> None:
+        self._apply(1)
 
 
 class CanvasView(QGraphicsView):
@@ -311,8 +404,7 @@ class CanvasView(QGraphicsView):
         self._panning = False
         self._space_pan = False
         self._pan_origin = QPointF()
-        self._moving_item: QGraphicsItem | None = None
-        self._move_before = QPointF()
+        self._move_before: dict[QGraphicsItem, QPointF] = {}
         self._erased: set[int] = set()
         self.setFrameShape(QGraphicsView.Shape.NoFrame)
         self.setRenderHints(QPainter.RenderHint.Antialiasing |
@@ -368,7 +460,8 @@ class CanvasView(QGraphicsView):
         selectable = tool == "select"
         for item in self.board_scene.items():
             if item.flags() & QGraphicsItem.GraphicsItemFlag.ItemIsSelectable:
-                item.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable, selectable)
+                item.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable,
+                             selectable and not getattr(item, "locked", False))
         self.setDragMode(QGraphicsView.DragMode.RubberBandDrag if selectable else
                          QGraphicsView.DragMode.NoDrag)
         self.setCursor({
@@ -468,9 +561,23 @@ class CanvasView(QGraphicsView):
             return
         if self.tool == "select":
             hit = self.itemAt(event.position().toPoint())
-            self._moving_item = hit if isinstance(hit, (StrokeItem, BoardTextItem)) else None
-            self._move_before = self._moving_item.pos() if self._moving_item else QPointF()
+            if isinstance(hit, (StrokeItem, BoardTextItem)) and hit.group_id:
+                if not hit.isSelected() and not event.modifiers() & Qt.KeyboardModifier.ShiftModifier:
+                    self.board_scene.clearSelection()
+                for item in self._document_items():
+                    if item.group_id == hit.group_id:
+                        item.setSelected(True)
+            self._move_before = {
+                item: QPointF(item.pos())
+                for item in self.board_scene.selectedItems()
+                if isinstance(item, (StrokeItem, BoardTextItem))
+            }
             super().mousePressEvent(event)
+            self._move_before = {
+                item: QPointF(item.pos())
+                for item in self.board_scene.selectedItems()
+                if isinstance(item, (StrokeItem, BoardTextItem))
+            }
             return
         if self.tool == "text":
             self.textRequested.emit(scene_pos)
@@ -536,10 +643,14 @@ class CanvasView(QGraphicsView):
             return
         if self.tool == "select":
             super().mouseReleaseEvent(event)
-            item = self._moving_item
-            self._moving_item = None
-            if item is not None and item.scene() is self.board_scene and item.pos() != self._move_before:
-                self.undo_stack.push(MoveItemCommand(item, self._move_before, item.pos()))
+            moves = [
+                (item, before, QPointF(item.pos()))
+                for item, before in self._move_before.items()
+                if item.scene() is self.board_scene and item.pos() != before
+            ]
+            self._move_before.clear()
+            if moves:
+                self.undo_stack.push(MoveItemsCommand(moves))
                 self.changed.emit()
             return
         if self._active_item is not None:
@@ -599,6 +710,103 @@ class CanvasView(QGraphicsView):
             event.accept()
             return
         super().keyReleaseEvent(event)
+
+    def contextMenuEvent(self, event) -> None:  # noqa: N802 - Qt API
+        if self.tool != "select":
+            super().contextMenuEvent(event)
+            return
+        hit = self.itemAt(event.pos())
+        if isinstance(hit, (StrokeItem, BoardTextItem)) and not hit.isSelected():
+            self.board_scene.clearSelection()
+            hit.setSelected(True)
+        selected = [item for item in self.board_scene.selectedItems()
+                    if isinstance(item, (StrokeItem, BoardTextItem))]
+        if not selected:
+            super().contextMenuEvent(event)
+            return
+
+        menu = QMenu(self)
+        duplicate = menu.addAction("Duplicate")
+        group_ids = {item.group_id for item in selected}
+        if len(selected) > 1:
+            group_action = menu.addAction("Ungroup" if len(group_ids) == 1 and None not in group_ids else "Group")
+        else:
+            group_action = menu.addAction("Ungroup" if selected[0].group_id else "Group")
+        locked = all(item.locked for item in selected)
+        lock_action = menu.addAction("Unlock" if locked else "Lock")
+        menu.addSeparator()
+        front_action = menu.addAction("Bring to front")
+        back_action = menu.addAction("Send to back")
+        menu.addSeparator()
+        delete_action = menu.addAction("Delete")
+        chosen = menu.exec(event.globalPos())
+        if chosen is duplicate:
+            self._duplicate_items(selected)
+        elif chosen is group_action:
+            self._set_selected_group(selected, None if all(item.group_id for item in selected) and len(group_ids) == 1 else uuid4().hex,
+                                     "Ungroup selection" if all(item.group_id for item in selected) and len(group_ids) == 1 else "Group selection")
+        elif chosen is lock_action:
+            self._set_selected_state(selected, "locked", not locked, "Unlock selection" if locked else "Lock selection")
+        elif chosen is front_action:
+            self._change_selected_layers(selected, front=True)
+        elif chosen is back_action:
+            self._change_selected_layers(selected, front=False)
+        elif chosen is delete_action:
+            self.undo_stack.push(DeleteItemsCommand(self.board_scene, selected))
+            self.changed.emit()
+        event.accept()
+
+    def _document_items(self) -> list[StrokeItem | BoardTextItem]:
+        return [item for item in self.board_scene.items()
+                if isinstance(item, (StrokeItem, BoardTextItem))]
+
+    def _set_selected_state(self, items: list[QGraphicsItem], key: str, value, label: str) -> None:
+        states = [(item, {key: getattr(item, key)}, {key: value}) for item in items]
+        self.undo_stack.push(ItemStateCommand(self, states, label))
+        self.changed.emit()
+
+    def _set_selected_group(self, items: list[QGraphicsItem], group_id: str | None, label: str) -> None:
+        self._set_selected_state(items, "group_id", group_id, label)
+
+    def _change_selected_layers(self, items: list[QGraphicsItem], front: bool) -> None:
+        layers = [item.zValue() for item in self._document_items()]
+        edge = max(layers, default=0.0) if front else min(layers, default=0.0)
+        ordered = sorted(items, key=lambda item: item.zValue())
+        if not front:
+            ordered.reverse()
+        states = []
+        for offset, item in enumerate(ordered, start=1):
+            old = float(item.zValue())
+            new = edge + offset if front else edge - offset
+            states.append((item, {"layer": old}, {"layer": new}))
+        self.undo_stack.push(ItemStateCommand(self, states, "Change layer order"))
+        self.changed.emit()
+
+    def _duplicate_items(self, items: list[QGraphicsItem]) -> None:
+        self.undo_stack.beginMacro("Duplicate selection")
+        duplicates: list[QGraphicsItem] = []
+        for item in items:
+            offset = QPointF(24, 24)
+            if isinstance(item, StrokeItem):
+                clone = StrokeItem(item.points, item.color.name(QColor.NameFormat.HexArgb),
+                                   item.width, item.opacity_value, item.kind, item.smoothing,
+                                   item.rotation_degrees, False, None, item.zValue())
+                clone.setPos(item.pos() + offset)
+            else:
+                clone = BoardTextItem(item.toPlainText(), item.pos() + offset,
+                                      item.text_color.name(QColor.NameFormat.HexArgb),
+                                      item.font_family, item.font_size,
+                                      item.background_color.name(QColor.NameFormat.HexArgb) if item.background_color else None,
+                                      item.text_width, item.padding, item.rotation_degrees,
+                                      False, None, item.zValue())
+            self.undo_stack.push(AddItemCommand(self.board_scene, clone, "Duplicate object"))
+            duplicates.append(clone)
+        self.undo_stack.endMacro()
+        self.board_scene.clearSelection()
+        for item in duplicates:
+            item.setSelected(True)
+        if duplicates:
+            self.changed.emit()
 
     def focusOutEvent(self, event) -> None:  # noqa: N802 - Qt API
         self._space_pan = False

@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import json
+from math import isfinite
 import os
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 from PySide6.QtCore import QPointF
 from PySide6.QtGui import QColor
+from PySide6.QtWidgets import QGraphicsItem
 
 from .board import BoardScene, BoardTextItem, StrokeItem
 from .tokens import DEFAULT_BOARD, PATTERNS
@@ -22,6 +24,23 @@ def _pair(value) -> QPointF:
     if not isinstance(value, (list, tuple)) or len(value) != 2:
         raise ValueError("A board point must have two coordinates.")
     return QPointF(float(value[0]), float(value[1]))
+
+
+def _editing_metadata(record: dict) -> dict:
+    rotation = float(record.get("rotation", 0.0))
+    if not isfinite(rotation) or abs(rotation) > 36000:
+        raise ValueError("A board item has an invalid rotation.")
+    locked = record.get("locked", False)
+    if not isinstance(locked, bool):
+        raise ValueError("A board item has an invalid lock state.")
+    group_id = record.get("group_id")
+    if group_id is not None and (not isinstance(group_id, str) or not 1 <= len(group_id) <= 80):
+        raise ValueError("A board item has an invalid group identifier.")
+    layer_value = record.get("layer")
+    layer = None if layer_value is None else float(layer_value)
+    if layer is not None and (not isfinite(layer) or abs(layer) > 1_000_000):
+        raise ValueError("A board item has an invalid layer.")
+    return {"rotation": rotation, "locked": locked, "group_id": group_id, "layer": layer}
 
 
 def serialise_board(title: str, scene: BoardScene) -> dict:
@@ -86,11 +105,14 @@ def load_board(path: str | Path, scene: BoardScene) -> tuple[str, list]:
 
     items = []
     for record in payload.get("items", []):
+        if not isinstance(record, dict):
+            raise ValueError("A board item is invalid.")
         item_type = record.get("type")
         color = QColor(record.get("color", "#173C45"))
         if not color.isValid():
             raise ValueError("A board item has an invalid color.")
         position = _pair(record.get("position", (0, 0)))
+        metadata = _editing_metadata(record)
         if item_type == "text":
             item = BoardTextItem(
                 str(record.get("text", "")), position,
@@ -100,6 +122,7 @@ def load_board(path: str | Path, scene: BoardScene) -> tuple[str, list]:
                 str(record["background_color"]) if record.get("background_color") else None,
                 float(record["text_width"]) if record.get("text_width") is not None else None,
                 float(record.get("padding", 14.0)),
+                **metadata,
             )
         else:
             kind = item_type if item_type in {"stroke", "rectangle", "ellipse", "line"} else None
@@ -111,7 +134,8 @@ def load_board(path: str | Path, scene: BoardScene) -> tuple[str, list]:
             width = min(128.0, max(1.0, float(record.get("width", 4.0))))
             item = StrokeItem(points, color.name(QColor.NameFormat.HexArgb), width,
                               min(1.0, max(0.05, float(record.get("opacity", 1.0)))),
-                              kind, min(1.0, max(0.0, float(record.get("smoothing", 0.65)))))
+                              kind, min(1.0, max(0.0, float(record.get("smoothing", 0.65)))),
+                              **metadata)
             item.setPos(position)
         items.append(item)
 

@@ -38,6 +38,11 @@ try {
     if ($proc.HasExited) {
         throw "Installed executable exited during startup (code $($proc.ExitCode))."
     }
+    $idleMiB = [math]::Round($proc.WorkingSet64 / 1MB, 1)
+    $cpuBefore = $proc.TotalProcessorTime.TotalSeconds
+    Start-Sleep -Seconds 2
+    $proc.Refresh()
+    $idleCpuPct = [math]::Round((($proc.TotalProcessorTime.TotalSeconds - $cpuBefore) / 2) * 100 / [Environment]::ProcessorCount, 2)
     Stop-Process -Id $proc.Id -Force
     $proc.WaitForExit()
     $proc = $null
@@ -54,7 +59,7 @@ try {
     $bundleBytes = (Get-ChildItem (Join-Path (Split-Path -Parent $PSScriptRoot) 'dist\LikhioBoard') -Recurse -File | Measure-Object -Property Length -Sum).Sum
     $installerMiB = [math]::Round((Get-Item -LiteralPath $installer).Length / 1MB, 1)
     $bundleMiB = [math]::Round($bundleBytes / 1MB, 1)
-    Write-Output "PASS: silent install, required bundle files, offscreen app startup, silent uninstall; installer=$installerMiB MiB; bundle=$bundleMiB MiB"
+    Write-Output "PASS: silent install, required bundle files, offscreen app startup (alive at 4s), silent uninstall; idle_working_set=$idleMiB MiB; sampled_idle_cpu=$idleCpuPct%; installer=$installerMiB MiB; bundle=$bundleMiB MiB"
 }
 finally {
     if ($proc -and -not $proc.HasExited) {

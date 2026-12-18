@@ -1,5 +1,14 @@
 # Changelog
 
+# Unreleased — Professional refinement
+
+- Add browser multi-object selection, lasso, resize/rotate handles, object clipboard shortcuts, grouping, locking, layer order, and contextual editing controls.
+- Add desktop batch movement history and right-click duplicate, group/ungroup, lock/unlock, layer order, and delete actions.
+- Preserve optional rotation, lock, group, and layer metadata in shared `.likhio` documents; test a shared browser fixture through desktop round-trip.
+- Add browser Air Writing sensitivity presets and an opt-in local diagnostics panel.
+- Refine responsive homepage/workspace/board layouts, mobile tool docks, theme and paper controls, and fix first-paint recovery after React Strict Mode cleanup.
+- Allow an explicit `LIKHIO_BUILD_PYTHON` interpreter for reproducible Windows builds when `.venv` uses a different Python ABI.
+
 ## 0.2.0 — Likhio Board prototype
 
 - Apply the supplied Likhio wordmark and Mist & Lagoon design system.

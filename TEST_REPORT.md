@@ -1,20 +1,20 @@
 # Test report
 
-## Likhio Board 0.2.0 prototype
+## Likhio Board 0.2.0 prototype refinement
 
-Status: unit suite passed in this checkout.
+Status: automated suites passed in this checkout. Browser camera and representative-hardware checks remain unverified.
 
 The unit suite uses Python's built in `unittest` and synthetic 21 point landmark examples. It checks gesture recognition/hysteresis, hand selection, stable dwell, filtering, local calibration, interpolation/corner retention, and the invariant that tracking loss ends a stroke.
 
 ### Results
 
-- `python -m unittest discover -s tests -v`: 25 tests passed, including Qt checks for vector drawing/history, Bengali project round-trip, PNG/PDF export, world/screen round trips, cursor-anchored zoom, Air Pen mapping, wheel/Space panning, and scene expansion. The optional sticky-note styling round-trip also passes.
+- `python -m unittest discover -s tests -v`: 29 tests passed, including Qt checks for vector drawing/history, grouped edit command undo/redo, multi-object move, Bengali project round-trip, shared browser fixture, PNG/PDF export, world/screen round trips, cursor-anchored zoom, Air Pen mapping, wheel/Space panning, and scene expansion.
 - `python -m compileall -q src tests benchmarks scripts`: passed.
 - `benchmarks/benchmark_canvas.py` ran at 1,000, 5,000, and 10,000 indexed objects (200 viewport queries each). At BSP depth 12, median/p95 query time was 0.081/0.242 ms, 0.153/0.596 ms, and 0.107/0.317 ms; offscreen 1280×720 renders were 3.68, 5.33, and 3.54 ms. At 10,000 objects depth 8 measured 4.938/10.919 ms in an earlier comparison, so depth 12 is used. These are synthetic, host-specific measurements.
 - MediaPipe Tasks 1.4.0 loaded the external model and processed a synthetic 640x480 blank frame in VIDEO mode on LiteRT CPU/XNNPACK; `_select_hand` correctly returned no hand.
 - `python -m airpen.camera_demo --help` passed with the optional packages in `.venv`.
-- PyInstaller rebuilt the one-folder app from this tree. Inno Setup produced `dist\installer\LikhioBoard-Setup-0.2.0.exe` (112.5 MiB); the bundled app folder is 411.8 MiB. The package includes embedded Python, Qt Essentials, OpenCV, MediaPipe, NumPy, fonts, notices, and the hand model.
-- `scripts/smoke_installer.ps1` passed: silent install to a unique temporary directory, checks for the executable/Python runtime/hand model/Hind Siliguri font, offscreen app startup, and silent uninstall. It uses isolated recovery storage and did not open a camera.
+- A clean Python 3.14 build environment rebuilt the one-folder app from this tree. Inno Setup produced `dist\installer\LikhioBoard-Setup-0.2.0.exe`; exact sizes and install smoke result are recorded in `PERFORMANCE_REPORT.md` after the final run. The package includes embedded Python, Qt Essentials, OpenCV, MediaPipe, NumPy, fonts, notices, and the hand model.
+- `scripts/smoke_installer.ps1` was rerun against the new artifact: it silently installs to a unique temporary directory, checks the executable/Python runtime/hand model/Hind Siliguri font, starts the app offscreen, and silently uninstalls. It uses isolated recovery storage and does not open a camera.
 - `scripts/capture_milestone1.py` saved the camera-free UI image at `docs/screenshots/likhio-board-milestone-1.png`.
 - The installer is unsigned and remains a prototype artifact, not a production release. Qt's commercial-use guidance calls for commercial wheels for commercial users; distribution terms and obligations need a release review.
 - An OpenCV drawing smoke check confirmed fractional fixed-point coordinates render into the canvas.
@@ -23,10 +23,12 @@ The unit suite uses Python's built in `unittest` and synthetic 21 point landmark
 
 - `cd web && npm run lint -- --quiet`: passed.
 - `cd web && npm run typecheck`: passed.
-- `cd web && npm test`: 6 tests passed for the shared `.likhio` document, transforms, adaptive filter, and text-object bounds.
+- `cd web && npm test`: 11 tests passed for shared `.likhio` parsing/serialization, viewport transforms, selection bounds and handles, lasso, ordering, and adaptive filtering.
 - `cd web && npm run build`: optimized Next.js 16.5.3 production build passed for `/`, `/workspace`, and `/board/[id]`.
 - `cd web && npm audit`: 0 vulnerabilities.
-- Browser smoke check at desktop and 390 px mobile widths: the landing page and local guest board opened; a test pen stroke rendered and undo removed it; the board appeared in local workspace and was moved to recoverable Trash. Browser console reported no errors. The camera was not started, so browser camera compatibility remains unverified.
+- Production browser review: homepage, dashboard, and whiteboard were inspected at 1280×720; dashboard was checked at 820×1180; and the live browser viewport was explicitly set to 390×844. The phone-width board header fits its actions in two rows. The canvas tools use a horizontal top rail and ink controls sit at the bottom. Saved zoom is preserved, so a board may initially be cropped on a narrow screen; fit-to-view shows all objects, though dense boards can become small (28% on the planning template in this check). The Air Writing settings popover was reviewed at phone width. Before/after desktop screenshots are in `docs/screenshots/refinement/`. Browser camera was not started; permission handling and live tracking remain unverified.
+- Production paint regression check: local objects render after mount/Strict Mode remount; the board uses a single pending animation frame and resets it during cleanup.
+- Browser interaction smoke: selection, document editing actions, theme and paper controls, local autosave, undo/redo, and temporary guest boards were inspected. Temporary QA boards were moved to recoverable Trash; the existing guest board remains.
 - `benchmarks/compare_ink.py` ran successfully. The reported timings are medians of 20 runs on this development environment; each filter run starts from a fresh filter instance. Results remain synthetic and hardware-specific.
 
 ### Motion filter benchmark

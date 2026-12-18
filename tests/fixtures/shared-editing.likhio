@@ -1,0 +1,41 @@
+{
+  "format": "likhio-board",
+  "schema_version": 1,
+  "title": "Shared editing round trip",
+  "board": {
+    "background_color": "#FFFFFFFF",
+    "pattern": "graph",
+    "pattern_color": "#FFDFE9E9",
+    "pattern_opacity": 0.75,
+    "pattern_spacing": 24
+  },
+  "items": [
+    {
+      "type": "text",
+      "text": "Editable sticky note",
+      "position": [128.25, -64.5],
+      "color": "#FF173C45",
+      "font_family": "Manrope",
+      "font_size": 21,
+      "background_color": "#FFFFE6A6",
+      "text_width": 244,
+      "padding": 14,
+      "rotation": -6.5,
+      "group_id": "shared-round-trip",
+      "layer": 2
+    },
+    {
+      "type": "stroke",
+      "points": [[0.25, 1.5], [12.75, 18.25], [31.5, 4.125]],
+      "color": "#FF269C93",
+      "width": 3.5,
+      "opacity": 0.88,
+      "smoothing": 0.4,
+      "position": [9.25, 14.5],
+      "rotation": 11.25,
+      "locked": true,
+      "group_id": "shared-round-trip",
+      "layer": 1
+    }
+  ]
+}

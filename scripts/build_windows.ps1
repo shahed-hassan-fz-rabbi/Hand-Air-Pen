@@ -1,10 +1,14 @@
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
-$python = Join-Path $repoRoot '.venv\Scripts\python.exe'
+$python = if ($env:LIKHIO_BUILD_PYTHON) {
+    [IO.Path]::GetFullPath($env:LIKHIO_BUILD_PYTHON)
+} else {
+    Join-Path $repoRoot '.venv\Scripts\python.exe'
+}
 $model = Join-Path $repoRoot 'models\hand_landmarker.task'
 
-if (-not (Test-Path -LiteralPath $python)) {
-    throw 'Create the local environment first: python -m venv .venv'
+if (-not (Test-Path -LiteralPath $python -PathType Leaf)) {
+    throw "Build interpreter not found: $python. Set LIKHIO_BUILD_PYTHON or create .venv first."
 }
 if (-not (Test-Path -LiteralPath $model)) {
     throw 'Download the hand model first: powershell -ExecutionPolicy Bypass -File scripts/download_hand_model.ps1'

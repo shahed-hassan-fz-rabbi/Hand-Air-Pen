@@ -12,6 +12,10 @@ export interface StrokeObject {
   opacity: number;
   smoothing: number;
   position: Point;
+  rotation?: number;
+  locked?: boolean;
+  group_id?: string;
+  layer?: number;
 }
 
 export interface TextObject {
@@ -25,6 +29,10 @@ export interface TextObject {
   background_color?: string;
   text_width?: number;
   padding?: number;
+  rotation?: number;
+  locked?: boolean;
+  group_id?: string;
+  layer?: number;
 }
 
 export type BoardObject = StrokeObject | TextObject;
@@ -82,6 +90,33 @@ function color(value: unknown, label: string): string {
   return value;
 }
 
+function editingMetadata(raw: Record<string, unknown>, label: string) {
+  const rotation = Number(raw.rotation ?? 0);
+  if (!Number.isFinite(rotation) || Math.abs(rotation) > 36000) {
+    throw new Error(`${label} has an invalid rotation.`);
+  }
+  if (raw.locked !== undefined && typeof raw.locked !== "boolean") {
+    throw new Error(`${label} has an invalid lock state.`);
+  }
+  if (raw.group_id !== undefined && typeof raw.group_id !== "string") {
+    throw new Error(`${label} has an invalid group identifier.`);
+  }
+  const groupId = raw.group_id as string | undefined;
+  if (groupId !== undefined && (groupId.length === 0 || groupId.length > 80)) {
+    throw new Error(`${label} has an invalid group identifier.`);
+  }
+  const layer = raw.layer === undefined ? undefined : Number(raw.layer);
+  if (layer !== undefined && (!Number.isFinite(layer) || Math.abs(layer) > 1_000_000)) {
+    throw new Error(`${label} has an invalid layer.`);
+  }
+  return {
+    ...(rotation !== 0 ? { rotation } : {}),
+    ...(raw.locked === true ? { locked: true } : {}),
+    ...(groupId ? { group_id: groupId } : {}),
+    ...(layer !== undefined ? { layer } : {}),
+  };
+}
+
 export function validateBoardDocument(input: unknown): BoardDocument {
   if (!isRecord(input) || input.format !== LIKHIO_FORMAT ||
       input.schema_version !== LIKHIO_SCHEMA_VERSION || !isRecord(input.board) ||
@@ -102,6 +137,7 @@ export function validateBoardDocument(input: unknown): BoardDocument {
     if (!isRecord(raw)) throw new Error(`Board item ${index + 1} is invalid.`);
     const position = point(raw.position ?? [0, 0], `Board item ${index + 1} position`);
     const itemColor = color(raw.color ?? "#FF173C45", `Board item ${index + 1} color`);
+    const metadata = editingMetadata(raw, `Board item ${index + 1}`);
     if (raw.type === "text") {
       const textWidth = raw.text_width === undefined ? undefined : Number(raw.text_width);
       const padding = raw.padding === undefined ? undefined : Number(raw.padding);
@@ -121,6 +157,7 @@ export function validateBoardDocument(input: unknown): BoardDocument {
         ...(raw.background_color ? { background_color: color(raw.background_color, `Board item ${index + 1} background`) } : {}),
         ...(textWidth !== undefined ? { text_width: textWidth } : {}),
         ...(padding !== undefined ? { padding } : {}),
+        ...metadata,
       };
     }
     if (!["stroke", "rectangle", "ellipse", "line"].includes(String(raw.type))) {
@@ -145,6 +182,7 @@ export function validateBoardDocument(input: unknown): BoardDocument {
       opacity: itemOpacity,
       smoothing,
       position,
+      ...metadata,
     };
   });
 

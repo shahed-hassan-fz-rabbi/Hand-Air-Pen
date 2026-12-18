@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import json
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -12,9 +13,9 @@ from pathlib import Path
 
 from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
 from PySide6.QtGui import QColor, QKeyEvent, QMouseEvent, QUndoStack, QWheelEvent
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QGraphicsItem
 
-from likhio.board import BoardScene, BoardTextItem, CanvasView, StrokeItem
+from likhio.board import BoardScene, BoardTextItem, CanvasView, ItemStateCommand, MoveItemsCommand, StrokeItem
 from likhio.project import load_board, save_board
 from likhio.workspace import LikhioWindow, create_application
 
@@ -81,6 +82,105 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual(card.background_color.name(QColor.NameFormat.HexArgb), "#ffffe6a6")
         self.assertAlmostEqual(card.text_width, 260)
         self.assertAlmostEqual(card.padding, 16)
+
+    def test_editing_metadata_survives_likhio_round_trip(self):
+        source = BoardScene()
+        source.addItem(StrokeItem([QPointF(1.25, 2.5), QPointF(8.75, 9.5)],
+                                  "#269C93", 3, rotation=17.5, locked=True,
+                                  group_id="shared-group"))
+        source.addItem(BoardTextItem("Shared note", QPointF(20.5, 30.25),
+                                     rotation=-12.25, group_id="shared-group"))
+        with tempfile.TemporaryDirectory() as directory:
+            path = save_board(Path(directory) / "metadata.likhio", "Metadata", source)
+            restored = BoardScene()
+            _, items = load_board(path, restored)
+
+        stroke = next(item for item in items if isinstance(item, StrokeItem))
+        text = next(item for item in items if isinstance(item, BoardTextItem))
+        self.assertEqual(stroke.serialise()["rotation"], 17.5)
+        self.assertTrue(stroke.locked)
+        self.assertFalse(stroke.flags() & QGraphicsItem.GraphicsItemFlag.ItemIsMovable)
+        self.assertEqual(stroke.group_id, "shared-group")
+        self.assertEqual(text.serialise()["rotation"], -12.25)
+        self.assertEqual(text.group_id, "shared-group")
+
+    def test_multi_object_move_is_one_undoable_desktop_command(self):
+        scene = BoardScene()
+        first = BoardTextItem("First", QPointF(10, 20))
+        second = BoardTextItem("Second", QPointF(-4.5, 7.25))
+        scene.addItem(first)
+        scene.addItem(second)
+        history = QUndoStack()
+        history.push(MoveItemsCommand([
+            (first, QPointF(10, 20), QPointF(18, 26)),
+            (second, QPointF(-4.5, 7.25), QPointF(3.5, 13.25)),
+        ]))
+        self.assertEqual((first.pos().x(), first.pos().y()), (18, 26))
+        self.assertEqual((second.pos().x(), second.pos().y()), (3.5, 13.25))
+        history.undo()
+        self.assertEqual((first.pos().x(), first.pos().y()), (10, 20))
+        self.assertEqual((second.pos().x(), second.pos().y()), (-4.5, 7.25))
+        history.redo()
+        self.assertEqual((first.pos().x(), first.pos().y()), (18, 26))
+
+    def test_desktop_context_edit_commands_are_undoable(self):
+        scene = BoardScene()
+        first = BoardTextItem("First", QPointF(10, 20))
+        second = BoardTextItem("Second", QPointF(80, 20))
+        scene.addItem(first)
+        scene.addItem(second)
+        history = QUndoStack()
+        view = CanvasView(scene, history)
+        view.set_tool("select")
+
+        view._set_selected_group([first, second], "group-1", "Group selection")
+        self.assertEqual((first.group_id, second.group_id), ("group-1", "group-1"))
+        history.undo()
+        self.assertIsNone(first.group_id)
+        self.assertIsNone(second.group_id)
+        history.redo()
+
+        view._set_selected_state([first], "locked", True, "Lock selection")
+        self.assertTrue(first.locked)
+        self.assertFalse(first.flags() & QGraphicsItem.GraphicsItemFlag.ItemIsMovable)
+        history.undo()
+        self.assertFalse(first.locked)
+        self.assertTrue(first.flags() & QGraphicsItem.GraphicsItemFlag.ItemIsMovable)
+
+        old_layers = (first.zValue(), second.zValue())
+        view._change_selected_layers([first, second], front=True)
+        self.assertGreater(first.zValue(), old_layers[0])
+        self.assertGreater(second.zValue(), old_layers[1])
+        history.undo()
+        self.assertEqual((first.zValue(), second.zValue()), old_layers)
+
+        view._duplicate_items([first, second])
+        self.assertEqual(len(view._document_items()), 4)
+        history.undo()
+        self.assertEqual(len(view._document_items()), 2)
+        history.redo()
+        self.assertEqual(len(view._document_items()), 4)
+        view.close()
+
+    def test_shared_browser_fixture_round_trips_through_desktop(self):
+        fixture = Path(__file__).parent / "fixtures" / "shared-editing.likhio"
+        expected = json.loads(fixture.read_text(encoding="utf-8"))
+        scene = BoardScene()
+        title, _ = load_board(fixture, scene)
+        with tempfile.TemporaryDirectory() as directory:
+            output = save_board(Path(directory) / "shared", title, scene)
+            actual = json.loads(output.read_text(encoding="utf-8"))
+        self.assertEqual(actual["title"], expected["title"])
+        self.assertEqual(actual["board"], {
+            **expected["board"],
+            "background_color": expected["board"]["background_color"].lower(),
+            "pattern_color": expected["board"]["pattern_color"].lower(),
+        })
+        self.assertEqual(len(actual["items"]), len(expected["items"]))
+        for result, source in zip(actual["items"], expected["items"]):
+            normalized = {key: (value.lower() if key in {"color", "background_color"} else value)
+                          for key, value in source.items()}
+            self.assertEqual({key: result.get(key) for key in source}, normalized)
 
     def test_mouse_draw_and_undo_redo_keep_vector_stroke(self):
         scene = BoardScene()

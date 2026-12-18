@@ -13,11 +13,14 @@ Status is based on the checked-in code, not the product brief. **Implemented** m
 | Browser workspace | Recent, starred, search, and trash views | Partial | IndexedDB dashboard supports local boards, search, favorites, and trash; there are no users or team scopes. |
 | Browser workspace | Authentication, teams, folders, sharing roles, subscriptions | Planned | No auth or cloud service exists. |
 | Browser canvas | Infinite-feeling Canvas 2D workspace, pan, cursor zoom, touch pinch | Implemented | World/screen transforms, pointer navigation, and pointer-centered zoom are active. |
-| Browser canvas | Pen/stylus ink, highlighter, eraser, shapes, text, sticky notes | Implemented | Local vector objects are editable; selection currently moves one object at a time. |
+| Browser canvas | Pen/stylus ink, highlighter, eraser, shapes, text, sticky notes | Implemented | Local vector objects share rendering, history, and `.likhio` persistence. |
+| Browser canvas | Multi-select, lasso, move, resize, rotate, duplicate, copy/paste, group, lock, layers, context menu | Partial | Multi-selection, lasso, handles, keyboard clipboard actions, grouping, lock state, layer controls, and contextual actions are implemented; smart alignment and grid snapping are not. Desktop interactions do not yet expose the full transform set. |
+| Browser canvas | Editable strokes and contextual object properties | Partial | Selection properties support ink color/width, text/card properties, lock, rotation, and layer order; point-by-point path editing is not present. |
+| Browser canvas | Background customization, light/dark chrome, fullscreen/focus | Partial | Paper color/pattern and chrome theme controls work locally; fullscreen is available. OS theme following and mobile fit-on-open refinement remain. |
 | Browser canvas | Local autosave, undo/redo, `.likhio`/PNG export, presentation | Implemented | IndexedDB is the browser persistence layer; exports are local. |
 | Browser canvas | Real-time collaboration, comments, version history, PDF annotation | Planned | No server, shared operation model, comment service, or PDF import exists. |
 | Browser Air Writing | Local MediaPipe worker and explicit camera permission | Partial | Same-origin model/WASM and worker adapter are implemented; physical-browser camera and low-end device validation remain. |
-| Browser Air Writing | Zoom/pan coordinate mapping and adaptive filter | Implemented | Camera points pass through the same active view transform as mouse/stylus input; filter uses canvas screen coordinates. |
+| Browser Air Writing | Zoom/pan coordinate mapping, adaptive filter, sensitivity presets, local diagnostics | Implemented | Natural/Smooth/Precision presets and local camera/tracking/render metrics are exposed; camera hardware validation and calibration remain outstanding. |
 | Browser Air Writing | Gesture navigation, handwriting OCR, Bengali/English recognition | Planned | Only guarded draw/hover ink exists; no recognition or navigation gestures. |
 | Desktop/web integration | Shared brand, project JSON, local import/export | Partial | Version 1 `.likhio` JSON is shared; optional sticky-note styling is additive. There is no automatic device sync. |
 | Platform | Web account/cloud infrastructure, deployment, production operations | Planned | No backend, database, object storage, WebSocket service, or deployment is included. |
@@ -34,19 +37,19 @@ Status is based on the checked-in code, not the product brief. **Implemented** m
 | Mouse wheel navigation | Implemented | Wheel notches pan; Ctrl+wheel zooms around the cursor. |
 | Touchpad navigation | Implemented | Pixel-delta pan/zoom stays continuous. |
 | Spacebar drag-to-pan | Implemented | Space+drag works on focused canvas; losing focus clears the held-space state. |
-| Multi-object selection | Partial | Rubber-band selection exists, but move history only records one object. |
-| Lasso selection | Planned | No freeform selection path. |
-| Resize and rotate | Planned | Scene items have no transform handles. |
+| Multi-object selection | Partial | Rubber-band selection and one undoable multi-item move work; desktop resize/rotate handles are absent. |
+| Lasso selection | Planned | Browser has freeform lasso; no desktop lasso path. |
+| Resize and rotate | Partial | Browser selection has resize and rotation handles; desktop exposes stored rotation metadata but no visual handles. |
 | Drag and drop | Planned | No import/drop target. |
 | Smart alignment guides | Planned | No guide detection or rendering. |
 | Snap to grid | Planned | Paper grids are visual only. |
-| Group and ungroup | Planned | No group object or group commands. |
-| Object locking | Planned | Items are not lockable. |
-| Layer ordering | Partial | Scene z-order exists; users cannot manage layers. |
-| Bring forward / send backward | Planned | No ordering commands. |
-| Duplicate, copy, paste, delete | Partial | Eraser and undoable deletion work; clipboard operations are absent. |
-| Context menus | Missing | No right-click object menu. |
-| Command-based undo/redo | Implemented | `QUndoStack` backs drawing, erasing, and single-item moves. |
+| Group and ungroup | Partial | Desktop context menu stores shared group IDs and selects grouped objects together; browser grouping is available. Group-specific hierarchy and cross-platform group operations need further validation. |
+| Object locking | Partial | Desktop right-click Lock/Unlock prevents movement; browser lock state is editable. |
+| Layer ordering | Partial | Desktop and browser expose front/back actions and persist numeric z-order; a layer panel is absent. |
+| Bring forward / send backward | Partial | Contextual front/back commands are available on both platforms; fine-grained one-step ordering is not. |
+| Duplicate, copy, paste, delete | Partial | Desktop supports context-menu duplicate/delete; browser also supports keyboard copy/paste. System clipboard interoperability and desktop keyboard clipboard are absent. |
+| Context menus | Partial | Desktop and browser show object actions when selection exists; menus need further keyboard and touch coverage. |
+| Command-based undo/redo | Implemented | `QUndoStack` backs drawing, erasing, multi-item movement, duplicate, lock, group, and layer commands. |
 | Mini map | Planned | No overview navigation panel. |
 | Frames and pages | Planned | One open board per document; no frames or page list. |
 | Auto-save and crash recovery | Partial | A local recovery file is written; recovery is not versioned or multi-board. |
