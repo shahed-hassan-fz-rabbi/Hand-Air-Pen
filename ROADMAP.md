@@ -28,7 +28,7 @@ Status reflects code checked into the current branch. See [FEATURE_MATRIX.md](FE
 
 ## Milestone 3 — Air writing quality
 
-- [ ] Keep Air Pen strokes in the shared coordinate and object-history systems at all zoom levels.
+- [x] Keep Air Pen strokes in the shared coordinate and object-history systems at all zoom levels (delivered with Milestone 1).
 - [ ] Improve gesture guards, shape recognition, calibration, and jitter/stroke-end behavior using consented writing traces.
 - [ ] Evaluate Bengali and English handwriting recognition with held-out data before selecting offline models.
 - [ ] Profile camera-to-ink latency and frame drops on representative low-end laptops.

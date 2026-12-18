@@ -12,6 +12,8 @@ Likhio Board is an offline-first Windows whiteboard prototype with webcam air wr
 - English/Bengali interface, bundled Manrope, Inter, and Hind Siliguri fonts, and the official Likhio logo.
 - Local OpenCV + MediaPipe hand tracking with draw, hover, erase, pause, and selection gestures; camera frames are not recorded or uploaded.
 
+![Likhio Board Milestone 1 workspace screenshot](docs/screenshots/likhio-board-milestone-1.png)
+
 This is a prototype. Bengali and English are supported as freeform ink, not OCR or script-aware correction. Physical webcam testing, representative handwriting trials, and release reviews remain outstanding.
 
 ## Run from source

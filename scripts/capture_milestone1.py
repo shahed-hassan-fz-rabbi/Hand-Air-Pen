@@ -8,7 +8,8 @@ import tempfile
 from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-os.environ["LOCALAPPDATA"] = tempfile.mkdtemp(prefix="likhio-capture-")
+_settings_home = tempfile.TemporaryDirectory(prefix="likhio-capture-")
+os.environ["LOCALAPPDATA"] = _settings_home.name
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from PySide6.QtCore import QPointF, QSettings  # noqa: E402
@@ -51,18 +52,21 @@ def main() -> int:
                                 QPointF(-267, 133), "#587478", "Inter", 14))
     scene.addItem(BoardTextItem("আজকের ভাবনা", QPointF(166, 132), "#269C93",
                                 "Hind Siliguri", 17))
-    window.show()
-    app.processEvents()
-    window.workspace.canvas.centerOn(QPointF(-45, 42))
-    app.processEvents()
+    try:
+        window.show()
+        app.processEvents()
+        window.workspace.canvas.centerOn(QPointF(-45, 42))
+        app.processEvents()
 
-    target = Path(__file__).resolve().parents[1] / "docs" / "screenshots" / "likhio-board-milestone-1.png"
-    target.parent.mkdir(parents=True, exist_ok=True)
-    if not window.grab().save(str(target), "PNG"):
-        raise RuntimeError(f"Could not write screenshot: {target}")
-    print(f"saved={target} size={target.stat().st_size} bytes")
-    window.close()
-    app.processEvents()
+        target = Path(__file__).resolve().parents[1] / "docs" / "screenshots" / "likhio-board-milestone-1.png"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if not window.grab().save(str(target), "PNG"):
+            raise RuntimeError(f"Could not write screenshot: {target}")
+        print(f"saved={target} size={target.stat().st_size} bytes")
+    finally:
+        window.close()
+        app.processEvents()
+        _settings_home.cleanup()
     return 0
 
 

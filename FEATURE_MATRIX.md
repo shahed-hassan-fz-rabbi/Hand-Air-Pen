@@ -7,7 +7,8 @@ Status is based on the checked-in code, not the product brief. **Implemented** m
 | Feature | Status | Current implementation / gap |
 | --- | --- | --- |
 | Infinite canvas | Implemented | The scene grows ahead of the visible viewport as pan/zoom approaches its current extent; there is no page boundary. |
-| Vector rendering | Implemented | Strokes, text, and basic shapes are editable scene items. |
+| Editable vector rendering | Implemented | Strokes, text, and basic shapes are editable scene items in a Qt graphics scene. |
+| High-performance large-board rendering | Partial | View culling and a BSP index are enabled and synthetic benchmarks cover up to 10,000 simple objects; mixed-stroke and target-laptop profiling remains. |
 | World/screen transforms | Implemented | Shared floating-point adapter maps world, viewport, and normalized camera coordinates. |
 | Zoom centered under cursor | Implemented | Ctrl+wheel/pixel zoom preserves the world point under the pointer. |
 | Mouse wheel navigation | Implemented | Wheel notches pan; Ctrl+wheel zooms around the cursor. |
@@ -31,6 +32,7 @@ Status is based on the checked-in code, not the product brief. **Implemented** m
 | Auto-save and crash recovery | Partial | A local recovery file is written; recovery is not versioned or multi-board. |
 | Editable project format | Implemented | Versioned `.likhio` JSON stores local vector objects and paper settings. |
 | Viewport culling and spatial index | Implemented | Qt view culling and BSP depth 12; 1,000/5,000/10,000-object query/render benchmarks are checked in. |
+| Thousands-of-objects performance target | Partial | Synthetic query/render measurements exist; this is not a low-end laptop or complex mixed-object result. |
 
 ## Creation tools
 
@@ -59,19 +61,57 @@ Status is based on the checked-in code, not the product brief. **Implemented** m
 | Air ink as editable vector objects | Implemented | Air strokes use the same scene item and undo stack as mouse strokes. |
 | Air writing under zoom and pan | Implemented | Camera and mouse inputs use the same floating-point world/viewport mapper. |
 | Guided calibration and motion filtering | Implemented | Local four-area calibration and One Euro filtering. |
+| Adaptive jitter reduction | Implemented | One Euro smoothing adjusts responsiveness with motion speed; strength and handwriting quality still need real-user tuning. |
+| Intelligent pen-up and pen-down detection | Implemented | Gesture dwell/hysteresis controls draw state, and tracking loss ends an active stroke. |
+| Personal handwriting calibration | Planned | Current four-area calibration maps camera position; it does not learn an individual's writing style or speed. |
+| Sub-pixel fingertip precision | Partial | Floating-point mapping and OpenCV fixed-point raster support preserve fractional coordinates; sensor precision has not been measured. |
+| Low-latency tracking | Partial | Local processing and filter microbenchmarks exist; camera-to-ink latency and live frame rate have not been measured. |
+| Low-end laptop optimization | Partial | Camera defaults to 640×480 local CPU inference; representative target-device profiling is outstanding. |
+| Hand movement prediction | Partial | A Kalman prediction option is prototyped; synthetic prediction at 20 ms increased error, so it is not enabled by default. |
+| Filter and curve benchmark | Implemented | Synthetic comparisons cover One Euro, Kalman, EMA, Bezier, Catmull-Rom, and linear interpolation; see `TEST_REPORT.md`. |
 | Gesture-controlled navigation/actions | Partial | Draw/hover/erase/pause state exists; zoom, selection, and page gestures do not. |
 | Gesture safety guards | Partial | Dwell/hysteresis exist; gesture-to-command confirmation is limited. |
 | Intelligent shape recognition | Planned | No shape classifier. |
-| Bengali/English handwriting recognition | Planned | Freeform ink only; no OCR or handwriting-to-text. |
-| Board summaries, clustering, diagram generation, quiz, math, translation, lecture notes | Planned | No board AI services or on-device language models. |
+| Bengali/English handwriting recognition | Planned | Freeform ink only; no OCR or script-aware recognition. |
+| Handwriting to editable text | Planned | No offline handwriting recognition model. |
+| Offline AI processing | Partial | MediaPipe hand tracking runs locally; board language/vision assistants are not implemented. |
+| Board summarization | Planned | No summarizer. |
+| Sticky note clustering | Planned | Sticky notes and clustering are not implemented. |
+| AI diagram generation | Planned | No diagram generation service. |
+| AI mind maps | Planned | No mind map object or generation service. |
+| AI quiz generation | Planned | No quiz generator. |
+| AI math assistance | Planned | No math assistant. |
+| Translation | Planned | No translation service. |
+| Smart lecture notes | Planned | No lecture note workflow or summarizer. |
 
 ## Collaboration and teaching
 
 | Feature | Status | Current implementation / gap |
 | --- | --- | --- |
 | Offline board editing | Implemented | Local files and recovery; no network dependency for the workspace. |
-| Real-time multi-user editing / CRDT | Planned | No collaboration server or conflict-resolution layer. |
-| Cursors, links, QR joining, guest access, roles | Planned | No account, sharing, or presence system. |
-| Comments, presenter following, voting, timer, reactions, history, sync | Planned | No collaboration features. |
+| Real-time multi-user editing | Planned | No collaboration transport or shared operation model. |
+| WebSocket transport and CRDT/conflict resolution | Planned | No server or conflict-resolution layer. |
+| Live collaborator cursors | Planned | No presence system. |
+| Board sharing links and QR joining | Planned | No sharing or join flow. |
+| Guest access and owner/editor/commenter/viewer roles | Planned | No authentication or permissions. |
+| Comments and replies | Planned | No comment model. |
+| Follow presenter / bring everyone to presenter | Planned | No presenter-follow controls. |
+| Voting sessions, countdown timer, emoji reactions | Planned | No session interaction tools. |
+| Board version history and cloud synchronization | Planned | No remote storage or board history. |
 | Presentation mode | Implemented | Full-screen canvas presentation view. |
-| Teacher/student modes, recording, camera overlay, spotlight, replay, classroom sessions | Planned | No recording/session workflow; the camera preview is only for local hand tracking. |
+| Teacher and student modes | Planned | No classroom roles. |
+| Screen and microphone recording | Planned | No recording workflow or consent/storage controls. |
+| Camera overlay | Partial | A local hand-tracking preview exists as a floating panel; no classroom/presentation overlay. |
+| PDF annotation | Planned | PDF export exists; PDF import/annotation does not. |
+| Spotlight and laser pointer | Planned | No spotlight or laser pointer tool. |
+| Board replay | Planned | No event history or playback. |
+| Interactive classroom sessions | Planned | No classroom session service. |
+
+## Distribution and privacy
+
+| Feature | Status | Current implementation / gap |
+| --- | --- | --- |
+| Camera frames remain local by default | Implemented | Camera starts only from user action; frames are not recorded or uploaded. |
+| Dependency-free Windows installation | Implemented | PyInstaller bundles Python, Qt, OpenCV, MediaPipe, model, fonts, and license files; Inno Setup installer smoke-tested. |
+| Production signing and distribution review | Planned | Current installer is unsigned; licensing, privacy, security, and device coverage reviews remain. |
+| C++/native production implementation | Planned | Python is retained for prototyping; production native work depends on representative profiling and measured need. |
