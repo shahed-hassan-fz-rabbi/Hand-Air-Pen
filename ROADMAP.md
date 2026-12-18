@@ -2,6 +2,23 @@
 
 Status reflects code checked into the current branch. See [FEATURE_MATRIX.md](FEATURE_MATRIX.md) for the full feature-by-feature audit.
 
+## Product direction — web-first SaaS plus Windows app
+
+The web application is the primary product surface. The existing Windows desktop application remains supported, and both platforms use the versioned `.likhio` document contract. Only the checked items below are implemented; cloud and production services are not implied by the local browser prototype.
+
+1. **Shared design system — partial:** [x] Brand assets, Mist & Lagoon tokens, Manrope/Hind Siliguri, and Lucide are shared in the browser package. [ ] Complete component, accessibility, and responsive-state coverage.
+2. **Functional browser whiteboard — partial:** [x] Guest workspace, Canvas 2D ink/shapes/text/stickies, navigation, local save/history, and export. [ ] Multi-select transforms, lasso, alignment, connectors, PDF import, robust crash recovery, and thousands-object profiling.
+3. **Browser AI Air Writing — partial:** [x] Local MediaPipe Tasks Vision worker, explicit camera start, filter, and canvas transform integration. [ ] Physical browser/hardware validation, calibration, gesture safeguards, and real handwriting tuning.
+4. **Marketing website — partial:** [x] Branded homepage linked to the working product. [ ] Feature pages, template gallery, education, pricing, downloads, tutorials, FAQ, contact, and legal content.
+5. **Authentication and dashboard — partial:** [x] Local guest dashboard with recent/starred/search/trash views. [ ] Account, team, permission, and subscription flows.
+6. **Cloud board storage — planned:** [ ] PostgreSQL metadata, S3-compatible board assets, Redis where useful, safe sync, and recovery.
+7. **Real-time collaboration — planned:** [ ] Choose and validate CRDT semantics, then add WebSockets, presence, sharing, roles, comments, and history.
+8. **Windows desktop integration — partial:** [x] Desktop and browser import/export share `.likhio` JSON. [ ] Automatic cloud sync and offline conflict handling.
+9. **Subscription and admin — planned:** [ ] Billing, licensing, and operational controls after account and product requirements.
+10. **Production testing and deployment — planned:** [ ] Browser/device matrix, accessibility/privacy/security/license review, release pipeline, and monitoring.
+
+The package is a working local-first prototype. It is not yet an account-based SaaS, cloud-connected collaboration product, or production deployment.
+
 ## Brand and offline desktop foundation — prototype
 
 - [x] Preserve the supplied Likhio logo and Mist & Lagoon palette.
@@ -57,7 +74,7 @@ Status reflects code checked into the current branch. See [FEATURE_MATRIX.md](FE
 - [ ] Select project source and model licenses; complete third-party notices and Qt distribution review.
 - [ ] Complete privacy, security, accessibility, installer, device-coverage, and performance reviews.
 - [ ] Sign and verify release artifacts; prepare support and update processes.
-- [ ] Build website, account, licensing, and payment flows only after product/legal decisions and explicit owner approval.
+- [ ] Complete the web-first public website, accounts, licensing, and payment flows after product and legal requirements are specified.
 
 ## Validation gates
 

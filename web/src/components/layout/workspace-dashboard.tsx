@@ -1,0 +1,166 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Archive, ArrowUpRight, FileUp, FolderOpen, Grid2X2, Plus, Search, Star, Trash2, X } from "lucide-react";
+import { BrandLogo } from "@/components/layout/brand-logo";
+import { BoardThumbnail } from "@/components/board/board-thumbnail";
+import { Button } from "@/components/ui/button";
+import { createBoardDocument, parseBoardFile } from "@/lib/board-document";
+import { createTemplateDocument } from "@/lib/board-templates";
+import { createLocalBoard, listBoards, moveBoardToTrash, permanentlyDeleteBoard, restoreBoard, setBoardStarred, type BoardRecord } from "@/lib/board-store";
+
+type View = "recent" | "starred" | "trash";
+
+export function WorkspaceDashboard() {
+  const router = useRouter();
+  const [boards, setBoards] = useState<BoardRecord[]>([]);
+  const [view, setView] = useState<View>("recent");
+  const [search, setSearch] = useState("");
+  const [error, setError] = useState("");
+  const [ready, setReady] = useState(false);
+  const importRef = useRef<HTMLInputElement>(null);
+
+  async function refresh() {
+    const all = await listBoards(true);
+    if (all.length === 0) {
+      const welcome = createBoardDocument("Your first ideas");
+      welcome.items = createTemplateDocument("workshop").items;
+      await createLocalBoard(welcome);
+    }
+    setBoards(await listBoards(true));
+    setReady(true);
+  }
+
+  useEffect(() => {
+    let active = true;
+    async function loadWorkspace() {
+      try {
+        let all = await listBoards(true);
+        if (all.length === 0) {
+          const welcome = createBoardDocument("Your first ideas");
+          welcome.items = createTemplateDocument("workshop").items;
+          await createLocalBoard(welcome);
+          all = await listBoards(true);
+        }
+        if (active) { setBoards(all); setReady(true); }
+      } catch (reason) {
+        if (active) { setError(reason instanceof Error ? reason.message : "Local workspace could not be opened."); setReady(true); }
+      }
+    }
+    void loadWorkspace();
+    return () => { active = false; };
+  }, []);
+
+  const visible = useMemo(() => boards
+    .filter((board) => view === "trash" ? Boolean(board.trashedAt) : !board.trashedAt && (view !== "starred" || board.starred))
+    .filter((board) => board.title.toLowerCase().includes(search.trim().toLowerCase())), [boards, search, view]);
+
+  async function create(title = "Untitled Board", template = "blank") {
+    const document = template === "blank" ? createBoardDocument(title) : createTemplateDocument(template);
+    const id = await createLocalBoard(document);
+    router.push(`/board/${id}`);
+  }
+
+  async function importFile(file?: File) {
+    if (!file) return;
+    try {
+      const document = parseBoardFile(await file.text());
+      const id = await createLocalBoard(document);
+      router.push(`/board/${id}`);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "This board could not be imported.");
+    } finally {
+      if (importRef.current) importRef.current.value = "";
+    }
+  }
+
+  async function toggleStar(board: BoardRecord) {
+    await setBoardStarred(board.id, !board.starred);
+    await refresh();
+  }
+
+  async function remove(board: BoardRecord) {
+    await moveBoardToTrash(board.id);
+    await refresh();
+  }
+
+  async function restore(board: BoardRecord) {
+    await restoreBoard(board.id);
+    await refresh();
+  }
+
+  async function deleteForever(board: BoardRecord) {
+    await permanentlyDeleteBoard(board.id);
+    await refresh();
+  }
+
+  const title = view === "recent" ? "Your workspace" : view === "starred" ? "Starred boards" : "Trash";
+
+  return (
+    <div className="min-h-dvh bg-[var(--app-bg)] text-[var(--ink)]">
+      <header className="flex h-[68px] items-center justify-between border-b border-[var(--line)] bg-white px-5 sm:px-8">
+        <div className="flex items-center gap-5"><BrandLogo compact /><span className="hidden h-7 w-px bg-[var(--line)] sm:block" /><span className="hidden text-sm font-semibold text-[var(--primary)] sm:block">Workspace</span></div>
+        <div className="flex items-center gap-2"><span className="mr-2 hidden text-xs text-[var(--quiet-ink)] sm:block">Local guest workspace</span><Button variant="primary" onClick={() => void create()}><Plus size={16} aria-hidden="true" />New board</Button></div>
+      </header>
+
+      <div className="mx-auto grid min-h-[calc(100dvh-68px)] max-w-[1480px] md:grid-cols-[224px_1fr]">
+        <aside className="hidden border-r border-[var(--line)] bg-[#f7faf9] p-4 md:block">
+          <div className="px-3 pb-3 pt-2 text-[11px] font-semibold text-[var(--quiet-ink)]">PERSONAL SPACE</div>
+          <nav aria-label="Workspace sections" className="space-y-1">
+            <NavItem active={view === "recent"} icon={<Grid2X2 size={16} />} label="All boards" onClick={() => setView("recent")} />
+            <NavItem active={view === "starred"} icon={<Star size={16} />} label="Starred" onClick={() => setView("starred")} />
+            <NavItem active={view === "trash"} icon={<Trash2 size={16} />} label="Trash" onClick={() => setView("trash")} />
+          </nav>
+          <div className="mt-9 rounded-2xl border border-[var(--line)] bg-white p-4">
+            <div className="flex items-center gap-2 text-xs font-semibold text-[var(--primary)]"><FolderOpen size={15} aria-hidden="true" />Saved on this device</div>
+            <p className="mt-2 text-xs leading-5 text-[var(--muted-ink)]">Guest boards stay in this browser. Export a .likhio file to move them between devices.</p>
+          </div>
+          <Button variant="secondary" className="mt-4 w-full justify-start" onClick={() => importRef.current?.click()}><FileUp size={15} aria-hidden="true" />Import a .likhio board</Button>
+          <input ref={importRef} className="sr-only" type="file" accept=".likhio,.json,application/json" aria-label="Import a Likhio board" onChange={(event) => void importFile(event.target.files?.[0])} />
+        </aside>
+
+        <main className="px-5 py-8 sm:px-9 sm:py-10 lg:px-12">
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+            <div><p className="text-xs font-medium text-[var(--quiet-ink)]">Personal workspace · saved locally</p><h1 className="mt-2 text-[32px] font-semibold tracking-[-0.045em] text-[var(--primary-strong)]">{title}</h1><p className="mt-2 text-sm text-[var(--muted-ink)]">Your boards open right here in the browser.</p></div>
+            <label className="flex h-10 w-full items-center gap-2 rounded-xl border border-[var(--line)] bg-white px-3 text-[var(--quiet-ink)] sm:w-[250px]">
+              <Search size={16} aria-hidden="true" /><span className="sr-only">Search boards</span><input value={search} onChange={(event) => setSearch(event.target.value)} className="min-w-0 flex-1 bg-transparent text-sm text-[var(--ink)] outline-none placeholder:text-[var(--quiet-ink)]" placeholder="Search boards" />
+              {search && <button type="button" onClick={() => setSearch("")} className="rounded p-1 hover:bg-[var(--accent-soft)]" aria-label="Clear search"><X size={14} /></button>}
+            </label>
+          </div>
+
+          <div className="mt-8 flex items-center justify-between border-b border-[var(--line)] pb-3">
+            <div className="flex gap-5 text-xs font-semibold"><button onClick={() => setView("recent")} className={view === "recent" ? "text-[var(--primary)]" : "text-[var(--quiet-ink)]"}>Recent</button><button onClick={() => setView("starred")} className={view === "starred" ? "text-[var(--primary)]" : "text-[var(--quiet-ink)]"}>Starred</button><button onClick={() => setView("trash")} className={view === "trash" ? "text-[var(--primary)]" : "text-[var(--quiet-ink)]"}>Trash</button></div>
+            <Button variant="ghost" size="small" className="md:hidden" onClick={() => importRef.current?.click()}><FileUp size={14} aria-hidden="true" />Import</Button>
+          </div>
+
+          {error && <div role="alert" className="mt-5 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-900">{error}</div>}
+          {!ready ? <div className="mt-8 h-56 animate-pulse rounded-2xl bg-white" aria-label="Loading your boards" /> : visible.length ? (
+            <div className="mt-6 grid gap-x-5 gap-y-7 sm:grid-cols-2 xl:grid-cols-3">
+              {visible.map((board) => <article key={board.id} className="group min-w-0">
+                <Link href={`/board/${board.id}`} className="card-shadow block aspect-[1.58] overflow-hidden rounded-2xl border border-[var(--line)] bg-white transition-[border-color,transform] hover:-translate-y-0.5 hover:border-[var(--accent)]"><BoardThumbnail document={board.document} /></Link>
+                <div className="mt-3 flex items-start justify-between gap-3">
+                  <div className="min-w-0"><Link className="truncate text-sm font-semibold text-[var(--primary-strong)] hover:underline" href={`/board/${board.id}`}>{board.title}</Link><div className="mt-1 text-xs text-[var(--quiet-ink)]">Edited {new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" }).format(board.updatedAt)}</div></div>
+                  <div className="flex shrink-0 items-center gap-1 opacity-100 sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
+                    {view === "trash" ? <><button aria-label={`Restore ${board.title}`} title="Restore" onClick={() => void restore(board)} className="grid h-9 w-9 place-items-center rounded-lg text-[var(--muted-ink)] hover:bg-[var(--accent-soft)] hover:text-[var(--primary)]"><Archive size={15} /></button><button aria-label={`Delete ${board.title} permanently`} title="Delete permanently" onClick={() => void deleteForever(board)} className="grid h-9 w-9 place-items-center rounded-lg text-[var(--muted-ink)] hover:bg-rose-50 hover:text-rose-800"><X size={15} /></button></> : <><button aria-pressed={board.starred} aria-label={`${board.starred ? "Unstar" : "Star"} ${board.title}`} title={board.starred ? "Remove star" : "Star board"} onClick={() => void toggleStar(board)} className={`grid h-9 w-9 place-items-center rounded-lg hover:bg-[var(--accent-soft)] ${board.starred ? "text-[#cf9a35]" : "text-[var(--quiet-ink)]"}`}><Star size={15} fill={board.starred ? "currentColor" : "none"} /></button><button aria-label={`Move ${board.title} to trash`} title="Move to trash" onClick={() => void remove(board)} className="grid h-9 w-9 place-items-center rounded-lg text-[var(--muted-ink)] hover:bg-rose-50 hover:text-rose-800"><Trash2 size={15} /></button></>}
+                  </div>
+                </div>
+              </article>)}
+            </div>
+          ) : <div className="mt-8 rounded-2xl border border-dashed border-[var(--line-strong)] bg-white/70 px-6 py-14 text-center">
+            <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-[var(--accent-soft)] text-[var(--primary)]">{view === "trash" ? <Trash2 size={20} /> : <FolderOpen size={20} />}</div>
+            <h2 className="mt-4 text-base font-semibold text-[var(--primary-strong)]">{view === "trash" ? "Nothing in the trash" : view === "starred" ? "No starred boards yet" : "No boards match that search"}</h2>
+            <p className="mx-auto mt-2 max-w-[360px] text-sm leading-6 text-[var(--muted-ink)]">{view === "starred" ? "Star a board to keep it close at hand." : view === "trash" ? "Deleted boards will appear here so you can bring them back." : "Try another title, or open a fresh board and start putting ideas down."}</p>
+            {view === "recent" && <Button variant="primary" className="mt-5" onClick={() => void create()}><Plus size={15} aria-hidden="true" />Create board</Button>}
+          </div>}
+          <div className="mt-10 text-xs text-[var(--quiet-ink)]">Boards in this guest workspace are stored on this device. <Link href="/" className="font-semibold text-[var(--primary)] hover:underline">About Likhio <ArrowUpRight className="inline" size={12} /></Link></div>
+        </main>
+      </div>
+    </div>
+  );
+}
+
+function NavItem({ active, icon, label, onClick }: { active: boolean; icon: React.ReactNode; label: string; onClick: () => void }) {
+  return <button onClick={onClick} aria-current={active ? "page" : undefined} className={`flex h-10 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold transition-colors ${active ? "bg-[var(--accent-soft)] text-[var(--primary)]" : "text-[var(--muted-ink)] hover:bg-white hover:text-[var(--ink)]"}`}>{icon}{label}</button>;
+}

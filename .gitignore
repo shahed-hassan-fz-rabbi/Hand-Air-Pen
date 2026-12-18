@@ -7,3 +7,10 @@ models/*.task
 build/
 dist/
 *.egg-info/
+web/node_modules/
+web/.next/
+web/out/
+web/coverage/
+web/*.tsbuildinfo
+web/public/mediapipe/wasm/*
+web/public/models/*.task

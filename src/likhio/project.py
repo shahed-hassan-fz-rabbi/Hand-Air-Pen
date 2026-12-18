@@ -97,6 +97,9 @@ def load_board(path: str | Path, scene: BoardScene) -> tuple[str, list]:
                 color.name(QColor.NameFormat.HexArgb),
                 str(record.get("font_family", "Manrope")),
                 int(record.get("font_size", 24)),
+                str(record["background_color"]) if record.get("background_color") else None,
+                float(record["text_width"]) if record.get("text_width") is not None else None,
+                float(record.get("padding", 14.0)),
             )
         else:
             kind = item_type if item_type in {"stroke", "rectangle", "ellipse", "line"} else None

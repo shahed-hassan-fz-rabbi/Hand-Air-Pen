@@ -16,6 +16,10 @@ Likhio Board is an offline-first Windows whiteboard prototype with webcam air wr
 
 This is a prototype. Bengali and English are supported as freeform ink, not OCR or script-aware correction. Physical webcam testing, representative handwriting trials, and release reviews remain outstanding.
 
+## Browser product
+
+The web-first product is in [`web/`](web/README.md). From that directory, run `npm install` and `npm run dev`, then open `http://127.0.0.1:3000`. It includes a local-first browser whiteboard and guest workspace that work without desktop software or an account. Browser boards are saved to that browser's IndexedDB; import/export uses the shared `.likhio` file format. Cloud accounts, sync, and collaboration are not implemented yet.
+
 ## Run from source
 
 Requires Python 3.11 or newer, a Windows webcam for Air Pen, and the hand model file for camera tracking.

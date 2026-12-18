@@ -108,13 +108,22 @@ class BoardTextItem(QGraphicsTextItem):
     """Movable board text with a compact JSON representation."""
 
     def __init__(self, text: str, position: QPointF, color: str = "#173C45",
-                 font_family: str = "Manrope", font_size: int = 24):
+                 font_family: str = "Manrope", font_size: int = 24,
+                 background_color: str | None = None,
+                 text_width: float | None = None, padding: float = 14.0):
         super().__init__(text)
         self.text_color = QColor(color)
         self.font_family = font_family
         self.font_size = int(font_size)
+        self.background_color = QColor(background_color) if background_color else None
+        self.text_width = max(32.0, float(text_width)) if text_width is not None else None
+        self.padding = min(96.0, max(0.0, float(padding)))
         self.setDefaultTextColor(self.text_color)
         self.setFont(QFont(font_family, self.font_size))
+        if self.background_color and self.background_color.isValid():
+            self.document().setDocumentMargin(self.padding)
+            if self.text_width is not None:
+                self.setTextWidth(self.text_width)
         self.setPos(position)
         self.setTextInteractionFlags(Qt.TextInteractionFlag.NoTextInteraction)
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable, True)
@@ -122,8 +131,17 @@ class BoardTextItem(QGraphicsTextItem):
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemSendsGeometryChanges, True)
         self.setZValue(2)
 
+    def paint(self, painter: QPainter, option, widget=None) -> None:
+        if self.background_color and self.background_color.isValid():
+            painter.save()
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(self.background_color)
+            painter.drawRoundedRect(self.boundingRect(), 10, 10)
+            painter.restore()
+        super().paint(painter, option, widget)
+
     def serialise(self) -> dict:
-        return {
+        record = {
             "type": "text",
             "text": self.toPlainText(),
             "position": _qpoint(self.pos()),
@@ -131,6 +149,11 @@ class BoardTextItem(QGraphicsTextItem):
             "font_family": self.font_family,
             "font_size": self.font_size,
         }
+        if self.background_color and self.background_color.isValid():
+            record["background_color"] = self.background_color.name(QColor.NameFormat.HexArgb)
+            record["text_width"] = self.text_width or self.boundingRect().width()
+            record["padding"] = self.padding
+        return record
 
 
 class BoardScene(QGraphicsScene):

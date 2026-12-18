@@ -8,6 +8,16 @@ The Likhio desktop shell is in src/likhio and uses PySide6/Qt Widgets to preserv
 
 The camera only opens after the user selects Start Air Pen. Frames are used in memory and discarded; they are not recorded or uploaded. Calibration is stored under the user's local app data folder. The board file stores paper settings and ink separately, and app light/dark appearance is a separate user setting.
 
+## Web-first product slice
+
+The browser product is a separate Next.js App Router package in `web/`, so the existing Windows desktop app remains intact. Shared visual tokens, logo, Manrope/Hind Siliguri fonts, and Lucide icons are local web assets. The browser whiteboard uses a Canvas 2D renderer, floating-point screen/world transforms, pointer events, viewport culling, IndexedDB guest storage, and local `.likhio`/PNG export. This is the first functional browser product slice, not a complete SaaS backend.
+
+`web/src/lib/board-document.ts` is the web boundary for the version 1 `likhio-board` document. Python desktop and web exchange the same JSON project shape; optional sticky-note display fields are additive and older desktop builds treat them as plain text. `docs/BOARD_FORMAT.md` records this contract. Browser-only records such as favorites and trash state remain in IndexedDB and are not part of the interoperable file.
+
+Browser Air Writing lives behind a MediaPipe Tasks Vision worker adapter. The browser requests camera access only after an explicit Start action, sends transferable frame bitmaps to a same-origin worker for local CPU inference, and keeps the resulting normalized fingertip coordinates in the canvas's existing screen-to-world transform. The web app has no webcam-frame upload path. Local model/WASM assets are prepared from pinned dependencies and the repository model; model provenance and license review remain a distribution gate. Browser camera behavior has not been verified on physical hardware.
+
+The current browser workspace is single-user and offline-first. IndexedDB autosave and local project import/export do not provide cross-device sync, login, cloud storage, CRDT conflict resolution, sharing roles, comments, or billing. The UI and package boundaries leave room for those services, but no backend is claimed.
+
 ## Desktop stack choice
 
 This vertical slice uses Python 3.11+ with PySide6 6.10.1. The repository already contained a Python CV/core and PyInstaller installer, but no desktop UI or .NET SDK. Reusing the current runtime avoids a rewrite or cross-process bridge. It adds Qt desktop libraries to the installer and introduces Qt for Python's LGPLv3/GPLv3 or commercial licensing terms; distribution review remains required. The core APIs remain independent so a native C++ or C# shell can be evaluated later against recorded landmarks and real-device latency.

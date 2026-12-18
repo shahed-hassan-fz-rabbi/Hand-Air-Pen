@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
-from PySide6.QtGui import QKeyEvent, QMouseEvent, QUndoStack, QWheelEvent
+from PySide6.QtGui import QColor, QKeyEvent, QMouseEvent, QUndoStack, QWheelEvent
 from PySide6.QtWidgets import QApplication
 
 from likhio.board import BoardScene, BoardTextItem, CanvasView, StrokeItem
@@ -66,6 +66,21 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual(len(texts), 1)
         self.assertEqual(texts[0].toPlainText(), "বাতাসে লিখিও।")
         self.assertEqual(texts[0].font_family, "Hind Siliguri")
+
+    def test_text_card_background_and_width_survive_likhio_round_trip(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = BoardScene()
+            source.addItem(BoardTextItem("A shared note", QPointF(12, 18), "#173C45",
+                                         "Manrope", 20, "#FFFFE6A6", 260, 16))
+            path = save_board(Path(directory) / "card.likhio", "Card test", source)
+            restored = BoardScene()
+            _, items = load_board(path, restored)
+
+        self.assertEqual(len(items), 1)
+        card = items[0]
+        self.assertEqual(card.background_color.name(QColor.NameFormat.HexArgb), "#ffffe6a6")
+        self.assertAlmostEqual(card.text_width, 260)
+        self.assertAlmostEqual(card.padding, 16)
 
     def test_mouse_draw_and_undo_redo_keep_vector_stroke(self):
         scene = BoardScene()

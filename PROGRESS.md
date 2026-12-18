@@ -1,5 +1,15 @@
 # Progress
 
+## 2026-12-18 — Web-first browser product slice
+
+- Audited the existing Python/PySide6 Windows application before adding a separate Next.js/React/TypeScript browser package; the desktop app and its camera-independent ink core remain in place.
+- Added the public Likhio landing page, local-first workspace, temporary guest boards, Canvas 2D whiteboard tools, local autosave, undo/redo, `.likhio` and PNG export, presentation mode, and a responsive branded shell.
+- Added browser Air Writing using MediaPipe Tasks Vision and a same-origin Web Worker. Camera access is explicit; frame bitmaps remain local and are not uploaded. The browser uses the shared board coordinate transform and adaptive filter.
+- Extended the shared `.likhio` schema additively for sticky-note display fields and documented desktop/browser compatibility in `docs/BOARD_FORMAT.md`.
+- Authentication, team/cloud storage, synchronization, real-time collaboration, full marketing pages, and production distribution remain unimplemented. Browser camera hardware validation and representative browser performance measurements remain outstanding.
+- Verification passed: web lint and TypeScript checks, 6 browser-engine unit tests, the optimized Next.js production build, and npm dependency audit (0 vulnerabilities); the desktop Python suite passed all 25 tests.
+- Visual browser check passed on desktop and 390 px mobile widths. A real pen stroke appeared on the canvas, undo removed it, local board state appeared in the guest workspace, and the temporary board was moved to recoverable Trash. Browser console had no errors. The physical webcam was not activated or tested.
+
 ## 2026-12-18 — Likhio branding and desktop workspace
 
 - Adopted the supplied lowercase Likhio logo and Mist & Lagoon system; bundled Manrope, Inter, and Hind Siliguri with their font notices.

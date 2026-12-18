@@ -2,7 +2,27 @@
 
 Status is based on the checked-in code, not the product brief. **Implemented** means an end-to-end local path exists; **Partial** means only a limited version exists; **Planned** means assigned to a later milestone; **Missing** means there is no working implementation or committed milestone for it.
 
-## Canvas engine
+## Web-first product
+
+| Product area | Feature | Status | Current implementation / gap |
+| --- | --- | --- | --- |
+| Public website | Branded responsive homepage | Partial | Likhio homepage and product entry points exist; full public site pages/content are not built. |
+| Public website | Interactive live Air Writing demo | Planned | Air Writing works inside the browser board after explicit camera activation; no homepage demo flow. |
+| Public website | Templates, education, pricing, downloads, tutorials, FAQ, contact, and legal pages | Planned | Not present as complete public pages. |
+| Browser workspace | Guest use without signup | Implemented | Temporary boards work locally in the current browser without an account. |
+| Browser workspace | Recent, starred, search, and trash views | Partial | IndexedDB dashboard supports local boards, search, favorites, and trash; there are no users or team scopes. |
+| Browser workspace | Authentication, teams, folders, sharing roles, subscriptions | Planned | No auth or cloud service exists. |
+| Browser canvas | Infinite-feeling Canvas 2D workspace, pan, cursor zoom, touch pinch | Implemented | World/screen transforms, pointer navigation, and pointer-centered zoom are active. |
+| Browser canvas | Pen/stylus ink, highlighter, eraser, shapes, text, sticky notes | Implemented | Local vector objects are editable; selection currently moves one object at a time. |
+| Browser canvas | Local autosave, undo/redo, `.likhio`/PNG export, presentation | Implemented | IndexedDB is the browser persistence layer; exports are local. |
+| Browser canvas | Real-time collaboration, comments, version history, PDF annotation | Planned | No server, shared operation model, comment service, or PDF import exists. |
+| Browser Air Writing | Local MediaPipe worker and explicit camera permission | Partial | Same-origin model/WASM and worker adapter are implemented; physical-browser camera and low-end device validation remain. |
+| Browser Air Writing | Zoom/pan coordinate mapping and adaptive filter | Implemented | Camera points pass through the same active view transform as mouse/stylus input; filter uses canvas screen coordinates. |
+| Browser Air Writing | Gesture navigation, handwriting OCR, Bengali/English recognition | Planned | Only guarded draw/hover ink exists; no recognition or navigation gestures. |
+| Desktop/web integration | Shared brand, project JSON, local import/export | Partial | Version 1 `.likhio` JSON is shared; optional sticky-note styling is additive. There is no automatic device sync. |
+| Platform | Web account/cloud infrastructure, deployment, production operations | Planned | No backend, database, object storage, WebSocket service, or deployment is included. |
+
+## Windows desktop — canvas engine
 
 | Feature | Status | Current implementation / gap |
 | --- | --- | --- |
@@ -34,7 +54,7 @@ Status is based on the checked-in code, not the product brief. **Implemented** m
 | Viewport culling and spatial index | Implemented | Qt view culling and BSP depth 12; 1,000/5,000/10,000-object query/render benchmarks are checked in. |
 | Thousands-of-objects performance target | Partial | Synthetic query/render measurements exist; this is not a low-end laptop or complex mixed-object result. |
 
-## Creation tools
+## Windows desktop — creation tools
 
 | Feature | Status | Current implementation / gap |
 | --- | --- | --- |
@@ -53,7 +73,7 @@ Status is based on the checked-in code, not the product brief. **Implemented** m
 | PDF annotation | Planned | PDF export exists; PDF import/annotation does not. |
 | Templates library | Planned | No template catalog. |
 
-## Air writing and AI
+## Windows desktop — air writing and AI
 
 | Feature | Status | Current implementation / gap |
 | --- | --- | --- |
@@ -84,7 +104,7 @@ Status is based on the checked-in code, not the product brief. **Implemented** m
 | Translation | Planned | No translation service. |
 | Smart lecture notes | Planned | No lecture note workflow or summarizer. |
 
-## Collaboration and teaching
+## Windows desktop — collaboration and teaching
 
 | Feature | Status | Current implementation / gap |
 | --- | --- | --- |

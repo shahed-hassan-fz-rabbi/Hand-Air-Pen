@@ -1,0 +1,70 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+  --primary: #245e68;
+  --primary-strong: #173c45;
+  --accent: #269c93;
+  --accent-soft: #eaf6f5;
+  --panel: #d8eceb;
+  --ink: #173c45;
+  --muted-ink: #587478;
+  --quiet-ink: #718a8d;
+  --canvas: #ffffff;
+  --app-bg: #f3f8f7;
+  --line: #dce8e7;
+  --line-strong: #c5d8d6;
+  --shadow-float: 0 16px 45px -22px rgb(23 60 69 / 25%), 0 2px 8px rgb(23 60 69 / 6%);
+  --shadow-card: 0 8px 26px -20px rgb(23 60 69 / 25%), 0 1px 3px rgb(23 60 69 / 5%);
+}
+
+@theme inline {
+  --font-sans: var(--font-manrope), "Segoe UI", sans-serif;
+  --font-bengali: var(--font-hind-siliguri), sans-serif;
+  --color-primary: var(--primary);
+  --color-accent: var(--accent);
+  --color-panel: var(--panel);
+  --color-ink: var(--ink);
+  --color-muted-ink: var(--muted-ink);
+  --color-canvas: var(--canvas);
+  --color-app-bg: var(--app-bg);
+  --color-line: var(--line);
+}
+
+* { box-sizing: border-box; }
+html, body { min-height: 100%; }
+body {
+  margin: 0;
+  background: var(--app-bg);
+  color: var(--ink);
+  font-family: var(--font-manrope), "Segoe UI", sans-serif;
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+button, input, textarea { font: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+::selection { color: var(--primary-strong); background: #bfe7e3; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+.site-container { width: min(1240px, calc(100% - 64px)); margin-inline: auto; }
+.canvas-grid {
+  background-color: #fff;
+  background-image: radial-gradient(#cfe0de 0.8px, transparent 0.8px);
+  background-size: 22px 22px;
+}
+.panel-float { box-shadow: var(--shadow-float); }
+.card-shadow { box-shadow: var(--shadow-card); }
+.workspace-canvas { touch-action: none; }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+
+@media (max-width: 720px) {
+  .site-container { width: min(100% - 36px, 1240px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
