@@ -26,7 +26,7 @@ $env:PYTHONPATH = "src"
 .venv\Scripts\python scripts/likhio_board.py
 ```
 
-The desktop workspace opens to a white board. Use **Start Air Pen** to request the camera. Hold **Space** while dragging to pan; **Ctrl+wheel** zooms. Press **P**, **E**, **H**, **V**, **T**, **R**, **O**, **L**, or **A** to change tools or toggle Air Pen. Ctrl+S saves, Ctrl+Z undoes, Ctrl+Y redoes, and F11 toggles presentation mode.
+The desktop workspace opens to a white board. Wheel or touchpad scroll pans; **Ctrl+wheel** zooms around the pointer. Hold **Space** while dragging to pan; middle-button drag also pans. Use **Start Air Pen** to request the camera. Press **P**, **E**, **H**, **V**, **T**, **R**, **O**, **L**, or **A** to change tools or toggle Air Pen. Ctrl+S saves, Ctrl+Z undoes, Ctrl+Y redoes, and F11 toggles presentation mode.
 
 The camera-independent engine has standard-library-only tests:
 
@@ -54,4 +54,4 @@ PyInstaller bundles the Python runtime, Qt desktop UI, OpenCV, MediaPipe, NumPy,
 
 ## Project notes
 
-See [BRAND_GUIDELINES.md](BRAND_GUIDELINES.md), [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md), [ARCHITECTURE.md](ARCHITECTURE.md), [ROADMAP.md](ROADMAP.md), [PROGRESS.md](PROGRESS.md), and [TEST_REPORT.md](TEST_REPORT.md). The core and product drafts are in [docs/](docs/).
+See [FEATURE_MATRIX.md](FEATURE_MATRIX.md), [BRAND_GUIDELINES.md](BRAND_GUIDELINES.md), [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md), [ARCHITECTURE.md](ARCHITECTURE.md), [ROADMAP.md](ROADMAP.md), [PROGRESS.md](PROGRESS.md), and [TEST_REPORT.md](TEST_REPORT.md). Canvas transforms and indexing are documented in [docs/CANVAS_ENGINE.md](docs/CANVAS_ENGINE.md); benchmark methods and results are in [docs/PERFORMANCE_DECISION.md](docs/PERFORMANCE_DECISION.md).

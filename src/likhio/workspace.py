@@ -1353,11 +1353,10 @@ class LikhioWindow(QMainWindow):
             self._air_cursor.setZValue(100)
             self.workspace.scene.addItem(self._air_cursor)
         normalized = point
-        x = 0.06 + normalized.x * 0.88
-        y = 0.08 + normalized.y * 0.84
-        viewport_point = QPoint(round(x * self.workspace.canvas.viewport().width()),
-                                round(y * self.workspace.canvas.viewport().height()))
-        scene_point = self.workspace.canvas.mapToScene(viewport_point)
+        canvas = self.workspace.canvas
+        scene_point = canvas.coordinates.normalized_to_world(
+            QPointF(normalized.x, normalized.y), canvas.viewport().size()
+        )
         radius = 8 / max(0.1, self.workspace.canvas.transform().m11())
         self._air_cursor.setRect(-radius, -radius, 2 * radius, 2 * radius)
         self._air_cursor.setPos(scene_point)
@@ -1385,10 +1384,10 @@ class LikhioWindow(QMainWindow):
             self._finish_air_stroke()
 
     def _normalised_to_scene(self, point: Point) -> QPointF:
-        x = 0.06 + point.x * 0.88
-        y = 0.08 + point.y * 0.84
-        return self.workspace.canvas.mapToScene(QPoint(round(x * self.workspace.canvas.viewport().width()),
-                                                       round(y * self.workspace.canvas.viewport().height())))
+        canvas = self.workspace.canvas
+        return canvas.coordinates.normalized_to_world(
+            QPointF(point.x, point.y), canvas.viewport().size()
+        )
 
     def _finish_air_stroke(self) -> None:
         if self._air_stroke is not None:

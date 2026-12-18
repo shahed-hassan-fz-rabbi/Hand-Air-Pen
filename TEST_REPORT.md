@@ -8,12 +8,13 @@ The unit suite uses Python's built in `unittest` and synthetic 21 point landmark
 
 ### Results
 
-- `python -m unittest discover -s tests -v`: 21 tests passed, including Qt workspace checks for vector drawing, undo/redo, Bengali project round-trip, and PNG/PDF export.
+- `python -m unittest discover -s tests -v`: 24 tests passed, including Qt checks for vector drawing/history, Bengali project round-trip, PNG/PDF export, world/screen round trips, cursor-anchored zoom, Air Pen mapping, wheel/Space panning, and scene expansion.
 - `python -m compileall -q src tests`: passed.
+- `benchmarks/benchmark_canvas.py` ran at 1,000, 5,000, and 10,000 indexed objects (200 viewport queries each). At BSP depth 12, median/p95 query time was 0.081/0.242 ms, 0.153/0.596 ms, and 0.107/0.317 ms; offscreen 1280×720 renders were 3.68, 5.33, and 3.54 ms. At 10,000 objects depth 8 measured 4.938/10.919 ms in an earlier comparison, so depth 12 is used. These are synthetic, host-specific measurements.
 - MediaPipe Tasks 1.4.0 loaded the external model and processed a synthetic 640x480 blank frame in VIDEO mode on LiteRT CPU/XNNPACK; `_select_hand` correctly returned no hand.
 - `python -m airpen.camera_demo --help` passed with the optional packages in `.venv`.
-- The PyInstaller `LikhioBoard.exe` one-folder build launched and rendered the packaged workspace. Inno Setup produced `dist\installer\LikhioBoard-Setup-0.2.0.exe` (112.6 MiB); the app folder is 411.8 MiB. It contains the Python runtime, Qt Essentials, OpenCV, MediaPipe, NumPy, Bengali and Latin fonts, license notices, and the hand model.
-- A silent install to a unique temporary directory passed. The installed tree contains the executable, embedded Python runtime, hand model, and Hind Siliguri font. The final installed-window inspection was interrupted before I could confirm its window or remove that temporary smoke install. No physical camera was opened.
+- The final build and installer smoke result are recorded below after building this Milestone 1 tree.
+- A Qt screenshot is saved at `docs/screenshots/likhio-board-milestone-1.png`. No physical camera was opened.
 - The installer is unsigned and remains a prototype artifact, not a production release. Qt's commercial-use guidance calls for commercial wheels for commercial users; distribution terms and obligations need a release review.
 - An OpenCV drawing smoke check confirmed fractional fixed-point coordinates render into the canvas.
 - `benchmarks/compare_ink.py` ran successfully. The reported timings are medians of 20 runs on this development environment; each filter run starts from a fresh filter instance. Results remain synthetic and hardware-specific.

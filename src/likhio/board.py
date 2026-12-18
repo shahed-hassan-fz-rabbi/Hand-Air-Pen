@@ -4,12 +4,14 @@ from __future__ import annotations
 
 from math import atan2, cos, floor, hypot, pi, sin
 
-from PySide6.QtCore import QPoint, QPointF, QRectF, Qt, Signal
+from PySide6.QtCore import QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen, QPolygonF, QUndoCommand, QUndoStack
 from PySide6.QtWidgets import (
     QGraphicsItem, QGraphicsPathItem, QGraphicsScene, QGraphicsTextItem,
     QGraphicsView,
 )
+
+from .coordinates import CanvasCoordinateMapper
 
 
 def _qpoint(value: QPointF) -> tuple[float, float]:
@@ -136,7 +138,11 @@ class BoardScene(QGraphicsScene):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        # This is the starting extent, not a page boundary. CanvasView grows it
+        # around the visible world area as the user pans or zooms outward.
         self.setSceneRect(-50000, -50000, 100000, 100000)
+        self.setItemIndexMethod(QGraphicsScene.ItemIndexMethod.BspTreeIndex)
+        self.setBspTreeDepth(12)
         self.background_color = QColor("#FFFFFF")
         self.pattern = "plain"
         self.pattern_color = QColor("#DFE9E9")
@@ -281,7 +287,7 @@ class CanvasView(QGraphicsView):
         self._active_start = QPointF()
         self._panning = False
         self._space_pan = False
-        self._pan_origin = QPoint()
+        self._pan_origin = QPointF()
         self._moving_item: QGraphicsItem | None = None
         self._move_before = QPointF()
         self._erased: set[int] = set()
@@ -296,8 +302,42 @@ class CanvasView(QGraphicsView):
         self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.setBackgroundBrush(Qt.GlobalColor.white)
         self.setMouseTracking(True)
+        self.viewport().setMouseTracking(True)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setCursor(Qt.CursorShape.CrossCursor)
         self.centerOn(0, 0)
+
+    @property
+    def zoom_level(self) -> float:
+        return self.transform().m11()
+
+    @property
+    def coordinates(self) -> CanvasCoordinateMapper:
+        """Return a fresh conversion adapter for the active view transform."""
+        return CanvasCoordinateMapper(self.viewportTransform())
+
+    def world_to_screen(self, point: QPointF) -> QPointF:
+        return self.coordinates.world_to_screen(point)
+
+    def screen_to_world(self, point: QPointF) -> QPointF:
+        return self.coordinates.screen_to_world(point)
+
+    def _viewport_center(self) -> QPointF:
+        return QPointF(self.viewport().width() / 2.0, self.viewport().height() / 2.0)
+
+    def _ensure_scene_area(self, center: QPointF, zoom: float) -> None:
+        """Grow the indexed scene beyond the viewport instead of exposing an edge."""
+        width = max(1, self.viewport().width()) / max(0.001, zoom)
+        height = max(1, self.viewport().height()) / max(0.001, zoom)
+        half_width, half_height = width / 2.0, height / 2.0
+        visible = QRectF(center.x() - half_width, center.y() - half_height,
+                         width, height)
+        margin_x = max(1000.0, width * 2.0)
+        margin_y = max(1000.0, height * 2.0)
+        required = visible.adjusted(-margin_x, -margin_y, margin_x, margin_y)
+        current = self.board_scene.sceneRect()
+        if not current.contains(required):
+            self.board_scene.setSceneRect(current.united(required))
 
     def set_tool(self, tool: str) -> None:
         self.tool = tool
@@ -331,13 +371,40 @@ class CanvasView(QGraphicsView):
         self.changed.emit()
 
     def set_zoom(self, value: float) -> None:
-        target = min(4.0, max(0.25, value))
-        current = self.transform().m11()
-        self.scale(target / current, target / current)
-        self.zoomChanged.emit(target)
+        self.zoom_at(value, self._viewport_center())
 
-    def zoom_by(self, factor: float) -> None:
-        self.set_zoom(self.transform().m11() * factor)
+    def zoom_by(self, factor: float, screen_point: QPointF | None = None) -> None:
+        anchor = self._viewport_center() if screen_point is None else screen_point
+        self.zoom_at(self.zoom_level * factor, anchor)
+
+    def zoom_at(self, value: float, screen_point: QPointF) -> None:
+        """Set zoom while keeping the world point under a viewport position fixed."""
+        target = min(4.0, max(0.25, float(value)))
+        current = self.zoom_level
+        if abs(target - current) < 1e-9:
+            self.zoomChanged.emit(current)
+            return
+        anchor = QPointF(screen_point)
+        center_screen = self._viewport_center()
+        center_world = self.screen_to_world(center_screen)
+        anchor_world = self.screen_to_world(anchor)
+        new_center = anchor_world - (anchor_world - center_world) * (current / target)
+
+        self.resetTransform()
+        self.scale(target, target)
+        self._ensure_scene_area(new_center, target)
+        self.centerOn(new_center)
+        self.zoomChanged.emit(self.zoom_level)
+
+    def pan_by(self, screen_delta: QPointF) -> None:
+        """Pan in viewport pixels and expand the world before reaching an edge."""
+        if abs(screen_delta.x()) < 0.01 and abs(screen_delta.y()) < 0.01:
+            return
+        center = self.screen_to_world(self._viewport_center())
+        target = center - QPointF(screen_delta.x() / self.zoom_level,
+                                  screen_delta.y() / self.zoom_level)
+        self._ensure_scene_area(target, self.zoom_level)
+        self.centerOn(target)
 
     def fit_content(self) -> None:
         bounds = QRectF()
@@ -346,22 +413,30 @@ class CanvasView(QGraphicsView):
                 item_bounds = item.sceneBoundingRect()
                 bounds = item_bounds if bounds.isNull() else bounds.united(item_bounds)
         if bounds.isNull() or bounds.width() < 1 or bounds.height() < 1:
-            self.resetTransform()
-            self.centerOn(0, 0)
+            target, center = 1.0, QPointF(0, 0)
         else:
             bounds.adjust(-48, -48, 48, 48)
-            self.fitInView(bounds, Qt.AspectRatioMode.KeepAspectRatio)
-        self.zoomChanged.emit(self.transform().m11())
+            target = min(4.0, max(0.25, min(
+                self.viewport().width() / max(1.0, bounds.width()),
+                self.viewport().height() / max(1.0, bounds.height()),
+            )))
+            center = bounds.center()
+        self.resetTransform()
+        self.scale(target, target)
+        self._ensure_scene_area(center, target)
+        self.centerOn(center)
+        self.zoomChanged.emit(self.zoom_level)
 
     def mousePressEvent(self, event) -> None:  # noqa: N802 - Qt API
-        scene_pos = self.mapToScene(event.position().toPoint())
+        self.setFocus(Qt.FocusReason.MouseFocusReason)
+        scene_pos = self.screen_to_world(event.position())
         self.pointerMoved.emit(scene_pos)
         if event.button() == Qt.MouseButton.MiddleButton or (
             event.button() == Qt.MouseButton.LeftButton and
             (self.tool == "hand" or self._space_pan)
         ):
             self._panning = True
-            self._pan_origin = event.position().toPoint()
+            self._pan_origin = event.position()
             self.setCursor(Qt.CursorShape.ClosedHandCursor)
             event.accept()
             return
@@ -406,14 +481,13 @@ class CanvasView(QGraphicsView):
         event.accept()
 
     def mouseMoveEvent(self, event) -> None:  # noqa: N802 - Qt API
-        scene_pos = self.mapToScene(event.position().toPoint())
+        scene_pos = self.screen_to_world(event.position())
         self.pointerMoved.emit(scene_pos)
         if self._panning:
-            current = event.position().toPoint()
+            current = event.position()
             delta = current - self._pan_origin
             self._pan_origin = current
-            self.horizontalScrollBar().setValue(self.horizontalScrollBar().value() - delta.x())
-            self.verticalScrollBar().setValue(self.verticalScrollBar().value() - delta.y())
+            self.pan_by(delta)
             event.accept()
             return
         if self.tool == "eraser" and event.buttons() & Qt.MouseButton.LeftButton:
@@ -434,8 +508,7 @@ class CanvasView(QGraphicsView):
     def mouseReleaseEvent(self, event) -> None:  # noqa: N802 - Qt API
         if self._panning and event.button() in (Qt.MouseButton.LeftButton, Qt.MouseButton.MiddleButton):
             self._panning = False
-            self.setCursor(Qt.CursorShape.OpenHandCursor if self.tool == "hand" else
-                           Qt.CursorShape.CrossCursor)
+            self.setCursor(self._cursor_for_tool())
             event.accept()
             return
         if self.tool == "select":
@@ -449,7 +522,7 @@ class CanvasView(QGraphicsView):
         if self._active_item is not None:
             item, self._active_item = self._active_item, None
             if item.kind in ("rectangle", "ellipse", "line"):
-                item.points = [self._active_start, self.mapToScene(event.position().toPoint())]
+                item.points = [self._active_start, self.screen_to_world(event.position())]
                 item.rebuild()
             if item.scene() is self.board_scene:
                 self.board_scene.removeItem(item)
@@ -461,11 +534,31 @@ class CanvasView(QGraphicsView):
         super().mouseReleaseEvent(event)
 
     def wheelEvent(self, event) -> None:  # noqa: N802 - Qt API
+        pixel_delta = event.pixelDelta()
+        angle_delta = event.angleDelta()
+        if pixel_delta.isNull():
+            delta_x = angle_delta.x() * 0.4
+            delta_y = angle_delta.y() * 0.4
+        else:
+            delta_x = float(pixel_delta.x())
+            delta_y = float(pixel_delta.y())
         if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
-            self.zoom_by(1.12 if event.angleDelta().y() > 0 else 1 / 1.12)
+            if abs(delta_y) > 0.01:
+                self.zoom_by(2.0 ** (delta_y / 320.0), event.position())
             event.accept()
             return
-        super().wheelEvent(event)
+        if event.modifiers() & Qt.KeyboardModifier.ShiftModifier and abs(delta_x) < 0.01:
+            delta_x, delta_y = delta_y, 0.0
+        self.pan_by(QPointF(-delta_x, -delta_y))
+        event.accept()
+
+    def _cursor_for_tool(self) -> Qt.CursorShape:
+        return {
+            "select": Qt.CursorShape.ArrowCursor,
+            "hand": Qt.CursorShape.OpenHandCursor,
+            "eraser": Qt.CursorShape.PointingHandCursor,
+            "text": Qt.CursorShape.IBeamCursor,
+        }.get(self.tool, Qt.CursorShape.CrossCursor)
 
     def keyPressEvent(self, event) -> None:  # noqa: N802 - Qt API
         if event.key() == Qt.Key.Key_Space and not event.isAutoRepeat():
@@ -479,11 +572,23 @@ class CanvasView(QGraphicsView):
         if event.key() == Qt.Key.Key_Space and not event.isAutoRepeat():
             self._space_pan = False
             if not self._panning:
-                self.setCursor(Qt.CursorShape.OpenHandCursor if self.tool == "hand" else
-                               Qt.CursorShape.CrossCursor)
+                self.setCursor(self._cursor_for_tool())
             event.accept()
             return
         super().keyReleaseEvent(event)
+
+    def focusOutEvent(self, event) -> None:  # noqa: N802 - Qt API
+        self._space_pan = False
+        if not self._panning:
+            self.setCursor(self._cursor_for_tool())
+        super().focusOutEvent(event)
+
+    def resizeEvent(self, event) -> None:  # noqa: N802 - Qt API
+        super().resizeEvent(event)
+        if hasattr(self, "board_scene"):
+            center = self.screen_to_world(self._viewport_center())
+            self._ensure_scene_area(center, self.zoom_level)
+            self.centerOn(center)
 
     def _erase_at(self, scene_pos: QPointF) -> None:
         radius = max(7.0, self.ink_width * 2)

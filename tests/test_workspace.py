@@ -10,8 +10,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QPointF, Qt
-from PySide6.QtGui import QMouseEvent, QUndoStack
+from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
+from PySide6.QtGui import QKeyEvent, QMouseEvent, QUndoStack, QWheelEvent
 from PySide6.QtWidgets import QApplication
 
 from likhio.board import BoardScene, BoardTextItem, CanvasView, StrokeItem
@@ -95,6 +95,119 @@ class WorkspaceTests(unittest.TestCase):
         self.assertFalse([item for item in scene.items() if isinstance(item, StrokeItem)])
         history.redo()
         self.assertTrue([item for item in scene.items() if isinstance(item, StrokeItem)])
+        view.close()
+
+    def test_world_screen_mapping_and_cursor_anchored_zoom(self):
+        view = CanvasView(BoardScene(), QUndoStack())
+        view.resize(720, 500)
+        view.show()
+        self.app.processEvents()
+        world = QPointF(1723.25, -884.75)
+        screen = view.world_to_screen(world)
+        round_trip = view.screen_to_world(screen)
+        self.assertAlmostEqual(round_trip.x(), world.x(), delta=0.01)
+        self.assertAlmostEqual(round_trip.y(), world.y(), delta=0.01)
+
+        anchor = QPointF(157.5, 203.5)
+        world_under_anchor = view.screen_to_world(anchor)
+        view.zoom_at(2.35, anchor)
+        after_zoom = view.screen_to_world(anchor)
+        self.assertAlmostEqual(after_zoom.x(), world_under_anchor.x(), delta=1.0)
+        self.assertAlmostEqual(after_zoom.y(), world_under_anchor.y(), delta=1.0)
+        view.close()
+
+    def test_wheel_pan_and_space_drag_expand_the_world(self):
+        scene = BoardScene()
+        view = CanvasView(scene, QUndoStack())
+        view.resize(720, 500)
+        view.show()
+        self.app.processEvents()
+        initial_rect = scene.sceneRect()
+        center = QPointF(view.viewport().width() / 2, view.viewport().height() / 2)
+        start_world = view.screen_to_world(center)
+
+        view.pan_by(QPointF(72000, -52000))
+        after_pan = view.screen_to_world(center)
+        self.assertAlmostEqual(after_pan.x(), start_world.x() - 72000, delta=2)
+        self.assertAlmostEqual(after_pan.y(), start_world.y() + 52000, delta=2)
+        self.assertLess(scene.sceneRect().left(), initial_rect.left())
+        self.assertGreater(scene.sceneRect().bottom(), initial_rect.bottom())
+
+        center = QPointF(view.viewport().width() / 2, view.viewport().height() / 2)
+        start_world = view.screen_to_world(center)
+        wheel = QWheelEvent(QPointF(180, 140), QPointF(180, 140), QPoint(0, 32), QPoint(0, 0),
+                            Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier,
+                            Qt.ScrollPhase.NoScrollPhase, False)
+        view.wheelEvent(wheel)
+        after_wheel = view.screen_to_world(center)
+        self.assertGreater(after_wheel.y(), start_world.y())
+        start_mouse_wheel = after_wheel
+        mouse_wheel = QWheelEvent(QPointF(180, 140), QPointF(180, 140), QPoint(0, 0), QPoint(0, 120),
+                                  Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier,
+                                  Qt.ScrollPhase.NoScrollPhase, False)
+        view.wheelEvent(mouse_wheel)
+        self.assertGreater(view.screen_to_world(center).y(), start_mouse_wheel.y())
+
+        space_down = QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Space,
+                               Qt.KeyboardModifier.NoModifier)
+        QApplication.sendEvent(view, space_down)
+        drag_start = QPointF(180, 180)
+        drag_end = QPointF(235, 205)
+        drag_press = QMouseEvent(QEvent.Type.MouseButtonPress, drag_start, drag_start,
+                                 Qt.MouseButton.LeftButton, Qt.MouseButton.LeftButton,
+                                 Qt.KeyboardModifier.NoModifier)
+        drag_move = QMouseEvent(QEvent.Type.MouseMove, drag_end, drag_end,
+                                Qt.MouseButton.NoButton, Qt.MouseButton.LeftButton,
+                                Qt.KeyboardModifier.NoModifier)
+        drag_release = QMouseEvent(QEvent.Type.MouseButtonRelease, drag_end, drag_end,
+                                   Qt.MouseButton.LeftButton, Qt.MouseButton.NoButton,
+                                   Qt.KeyboardModifier.NoModifier)
+        center = QPointF(view.viewport().width() / 2, view.viewport().height() / 2)
+        center_before_drag = view.screen_to_world(center)
+        QApplication.sendEvent(view.viewport(), drag_press)
+        QApplication.sendEvent(view.viewport(), drag_move)
+        QApplication.sendEvent(view.viewport(), drag_release)
+        center_after_drag = view.screen_to_world(center)
+        self.assertAlmostEqual(center_after_drag.x(), center_before_drag.x() - 55 / view.zoom_level,
+                               delta=2)
+        self.assertAlmostEqual(center_after_drag.y(), center_before_drag.y() - 25 / view.zoom_level,
+                               delta=2)
+        space_up = QKeyEvent(QEvent.Type.KeyRelease, Qt.Key.Key_Space,
+                             Qt.KeyboardModifier.NoModifier)
+        QApplication.sendEvent(view, space_up)
+        self.assertFalse(view._space_pan)
+        view.close()
+
+    def test_air_coordinates_share_the_view_transform_at_each_zoom(self):
+        view = CanvasView(BoardScene(), QUndoStack())
+        view.resize(720, 500)
+        view.show()
+        self.app.processEvents()
+        camera_center = view.coordinates.normalized_to_world(
+            QPointF(0.5, 0.5), view.viewport().size()
+        )
+        screen_center = view.screen_to_world(QPointF(view.viewport().width() / 2,
+                                                     view.viewport().height() / 2))
+        self.assertAlmostEqual(camera_center.x(), screen_center.x(), delta=0.01)
+        self.assertAlmostEqual(camera_center.y(), screen_center.y(), delta=0.01)
+        view.pan_by(QPointF(-130, 87))
+        view.zoom_at(3.0, QPointF(220, 140))
+        mapped = view.coordinates.normalized_to_world(QPointF(0.25, 0.65), view.viewport().size())
+        screen_point = QPointF(0.06 * view.viewport().width() + 0.25 * 0.88 * view.viewport().width(),
+                               0.08 * view.viewport().height() + 0.65 * 0.84 * view.viewport().height())
+        expected = view.screen_to_world(screen_point)
+        self.assertAlmostEqual(mapped.x(), expected.x(), delta=0.01)
+        self.assertAlmostEqual(mapped.y(), expected.y(), delta=0.01)
+
+        anchor = QPointF(160, 110)
+        world_before = view.screen_to_world(anchor)
+        zoom_wheel = QWheelEvent(anchor, anchor, QPoint(0, 48), QPoint(0, 0),
+                                 Qt.MouseButton.NoButton, Qt.KeyboardModifier.ControlModifier,
+                                 Qt.ScrollPhase.NoScrollPhase, False)
+        view.wheelEvent(zoom_wheel)
+        world_after = view.screen_to_world(anchor)
+        self.assertAlmostEqual(world_after.x(), world_before.x(), delta=1.0)
+        self.assertAlmostEqual(world_after.y(), world_before.y(), delta=1.0)
         view.close()
 
     def test_png_and_pdf_export_render_canvas(self):
