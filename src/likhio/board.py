@@ -1,0 +1,502 @@
+"""Vector canvas, board patterns, real drawing tools, and undo commands."""
+
+from __future__ import annotations
+
+from math import atan2, cos, floor, hypot, pi, sin
+
+from PySide6.QtCore import QPoint, QPointF, QRectF, Qt, Signal
+from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen, QPolygonF, QUndoCommand, QUndoStack
+from PySide6.QtWidgets import (
+    QGraphicsItem, QGraphicsPathItem, QGraphicsScene, QGraphicsTextItem,
+    QGraphicsView,
+)
+
+
+def _qpoint(value: QPointF) -> tuple[float, float]:
+    return value.x(), value.y()
+
+
+class StrokeItem(QGraphicsPathItem):
+    """An editable vector stroke or shape with portable point-based data."""
+
+    def __init__(self, points: list[QPointF], color: str, width: float,
+                 opacity: float = 1.0, kind: str = "stroke", smoothing: float = 0.65):
+        super().__init__()
+        self.points = [QPointF(p) for p in points]
+        self.color = QColor(color)
+        self.width = float(width)
+        self.opacity_value = float(opacity)
+        self.kind = kind
+        self.smoothing = min(1.0, max(0.0, float(smoothing)))
+        self.setOpacity(self.opacity_value)
+        self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable, True)
+        self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable, True)
+        self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemSendsGeometryChanges, True)
+        self.setZValue(1)
+        self.rebuild()
+
+    def rebuild(self) -> None:
+        path = QPainterPath()
+        if not self.points:
+            self.setPath(path)
+            return
+        if self.kind == "rectangle" and len(self.points) >= 2:
+            path.addRect(QRectF(self.points[0], self.points[-1]).normalized())
+        elif self.kind == "ellipse" and len(self.points) >= 2:
+            path.addEllipse(QRectF(self.points[0], self.points[-1]).normalized())
+        elif self.kind == "line" and len(self.points) >= 2:
+            path.moveTo(self.points[0])
+            path.lineTo(self.points[-1])
+        else:
+            path = self._smooth_path(self.points, self.smoothing)
+        pen = QPen(self.color, self.width, Qt.PenStyle.SolidLine,
+                   Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
+        pen.setCosmetic(True)
+        self.setPen(pen)
+        self.setPath(path)
+
+    @staticmethod
+    def _smooth_path(points: list[QPointF], amount: float) -> QPainterPath:
+        path = QPainterPath()
+        if not points:
+            return path
+        path.moveTo(points[0])
+        if len(points) == 1:
+            path.lineTo(points[0] + QPointF(0.01, 0.01))
+            return path
+        for i in range(len(points) - 1):
+            first, second = points[i], points[i + 1]
+            if i == 0 or i + 2 >= len(points) or amount <= 0.001:
+                path.lineTo(second)
+                continue
+            before, after = points[i - 1], points[i + 2]
+            a1 = atan2(first.y() - before.y(), first.x() - before.x())
+            a2 = atan2(second.y() - first.y(), second.x() - first.x())
+            a3 = atan2(after.y() - second.y(), after.x() - second.x())
+            turn1 = abs((a2 - a1 + pi) % (2 * pi) - pi)
+            turn2 = abs((a3 - a2 + pi) % (2 * pi) - pi)
+            if max(turn1, turn2) >= pi / 4:
+                path.lineTo(second)
+                continue
+            tension = amount / 6.0
+            c1 = QPointF(first.x() + (second.x() - before.x()) * tension,
+                         first.y() + (second.y() - before.y()) * tension)
+            c2 = QPointF(second.x() - (after.x() - first.x()) * tension,
+                         second.y() - (after.y() - first.y()) * tension)
+            path.cubicTo(c1, c2, second)
+        return path
+
+    def append_point(self, point: QPointF) -> None:
+        self.points.append(QPointF(point))
+        self.rebuild()
+
+    def serialise(self) -> dict:
+        return {
+            "type": self.kind,
+            "points": [_qpoint(p) for p in self.points],
+            "color": self.color.name(QColor.NameFormat.HexArgb),
+            "width": self.width,
+            "opacity": self.opacity_value,
+            "smoothing": self.smoothing,
+            "position": _qpoint(self.pos()),
+        }
+
+
+class BoardTextItem(QGraphicsTextItem):
+    """Movable board text with a compact JSON representation."""
+
+    def __init__(self, text: str, position: QPointF, color: str = "#173C45",
+                 font_family: str = "Manrope", font_size: int = 24):
+        super().__init__(text)
+        self.text_color = QColor(color)
+        self.font_family = font_family
+        self.font_size = int(font_size)
+        self.setDefaultTextColor(self.text_color)
+        self.setFont(QFont(font_family, self.font_size))
+        self.setPos(position)
+        self.setTextInteractionFlags(Qt.TextInteractionFlag.NoTextInteraction)
+        self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable, True)
+        self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable, True)
+        self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemSendsGeometryChanges, True)
+        self.setZValue(2)
+
+    def serialise(self) -> dict:
+        return {
+            "type": "text",
+            "text": self.toPlainText(),
+            "position": _qpoint(self.pos()),
+            "color": self.text_color.name(QColor.NameFormat.HexArgb),
+            "font_family": self.font_family,
+            "font_size": self.font_size,
+        }
+
+
+class BoardScene(QGraphicsScene):
+    """World-space board; the paper pattern lives below ink items."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setSceneRect(-50000, -50000, 100000, 100000)
+        self.background_color = QColor("#FFFFFF")
+        self.pattern = "plain"
+        self.pattern_color = QColor("#DFE9E9")
+        self.pattern_opacity = 0.75
+        self.pattern_spacing = 24
+        self.draw_background = True
+
+    def set_board_background(self, color: str, pattern: str | None = None) -> None:
+        self.background_color = QColor(color)
+        if pattern is not None:
+            self.pattern = pattern
+        self.update()
+
+    def drawBackground(self, painter: QPainter, rect: QRectF) -> None:  # noqa: N802 - Qt API
+        if not self.draw_background:
+            return
+        painter.save()
+        painter.fillRect(rect, self.background_color)
+        if self.pattern == "plain":
+            painter.restore()
+            return
+        scale = max(abs(painter.worldTransform().m11()), 0.015)
+        color = QColor(self.pattern_color)
+        color.setAlphaF(min(1.0, max(0.0, self.pattern_opacity)))
+        pen = QPen(color, 1.0 / scale)
+        pen.setCosmetic(True)
+        painter.setPen(pen)
+        base = float(max(4, self.pattern_spacing))
+        spacing = max(base, 10.0 / scale)
+        if self.pattern == "large-grid":
+            spacing *= 4
+        x0 = floor(rect.left() / spacing) * spacing
+        y0 = floor(rect.top() / spacing) * spacing
+        x_count = min(2500, int((rect.right() - x0) / spacing) + 2)
+        y_count = min(2500, int((rect.bottom() - y0) / spacing) + 2)
+        if self.pattern == "dots":
+            points = [QPointF(x0 + x * spacing, y0 + y * spacing)
+                      for x in range(x_count) for y in range(y_count)]
+            painter.drawPoints(QPolygonF(points))
+        elif self.pattern == "isometric":
+            lines = []
+            diagonal = spacing * 0.8660254
+            for x in range(x_count + y_count):
+                x_value = x0 + x * spacing
+                lines.append((QPointF(x_value, rect.top()), QPointF(x_value, rect.bottom())))
+            for y in range(y_count + x_count):
+                y_value = y0 + y * diagonal
+                lines.append((QPointF(rect.left(), y_value),
+                              QPointF(rect.right(), y_value - (rect.right() - rect.left()) * 0.57735)))
+                lines.append((QPointF(rect.left(), y_value),
+                              QPointF(rect.right(), y_value + (rect.right() - rect.left()) * 0.57735)))
+            painter.drawLines([line for pair in lines for line in pair])
+        else:
+            lines = []
+            for i in range(x_count):
+                x = x0 + i * spacing
+                if self.pattern in ("small-grid", "graph", "math"):
+                    lines.append((QPointF(x, rect.top()), QPointF(x, rect.bottom())))
+            for i in range(y_count):
+                y = y0 + i * spacing
+                if self.pattern in ("small-grid", "large-grid", "graph", "math", "ruled"):
+                    lines.append((QPointF(rect.left(), y), QPointF(rect.right(), y)))
+            painter.drawLines([line for pair in lines for line in pair])
+            if self.pattern in ("graph", "math"):
+                major = QPen(color, 1.5 / scale if self.pattern == "math" else 1.2 / scale)
+                major.setCosmetic(True)
+                painter.setPen(major)
+                major_spacing = spacing * 5
+                x = floor(rect.left() / major_spacing) * major_spacing
+                while x <= rect.right():
+                    painter.drawLine(QPointF(x, rect.top()), QPointF(x, rect.bottom()))
+                    x += major_spacing
+                y = floor(rect.top() / major_spacing) * major_spacing
+                while y <= rect.bottom():
+                    painter.drawLine(QPointF(rect.left(), y), QPointF(rect.right(), y))
+                    y += major_spacing
+        painter.restore()
+
+
+class AddItemCommand(QUndoCommand):
+    def __init__(self, scene: BoardScene, item: QGraphicsItem, label: str = "Add ink"):
+        super().__init__(label)
+        self.scene = scene
+        self.item = item
+
+    def redo(self) -> None:
+        if self.item.scene() is None:
+            self.scene.addItem(self.item)
+
+    def undo(self) -> None:
+        if self.item.scene() is self.scene:
+            self.scene.removeItem(self.item)
+
+
+class DeleteItemCommand(QUndoCommand):
+    def __init__(self, scene: BoardScene, item: QGraphicsItem):
+        super().__init__("Erase ink")
+        self.scene = scene
+        self.item = item
+
+    def redo(self) -> None:
+        if self.item.scene() is self.scene:
+            self.scene.removeItem(self.item)
+
+    def undo(self) -> None:
+        if self.item.scene() is None:
+            self.scene.addItem(self.item)
+
+
+class MoveItemCommand(QUndoCommand):
+    def __init__(self, item: QGraphicsItem, old_pos: QPointF, new_pos: QPointF):
+        super().__init__("Move selection")
+        self.item, self.old_pos, self.new_pos = item, QPointF(old_pos), QPointF(new_pos)
+
+    def redo(self) -> None:
+        self.item.setPos(self.new_pos)
+
+    def undo(self) -> None:
+        self.item.setPos(self.old_pos)
+
+
+class CanvasView(QGraphicsView):
+    """Canvas interaction layer with drawing, shape tools, pan, and selection."""
+
+    changed = Signal()
+    zoomChanged = Signal(float)  # noqa: N815 - Qt signal naming
+    textRequested = Signal(QPointF)  # noqa: N815
+    pointerMoved = Signal(QPointF)  # noqa: N815
+
+    DRAW_TOOLS = {"pen", "pencil", "highlighter", "rectangle", "ellipse", "line"}
+
+    def __init__(self, scene: BoardScene, undo_stack: QUndoStack, parent=None):
+        super().__init__(scene, parent)
+        self.board_scene = scene
+        self.undo_stack = undo_stack
+        self.tool = "pen"
+        self.ink_color = QColor("#173C45")
+        self.ink_width = 4.0
+        self.ink_opacity = 1.0
+        self.smoothing = 0.65
+        self._active_item: StrokeItem | None = None
+        self._active_start = QPointF()
+        self._panning = False
+        self._space_pan = False
+        self._pan_origin = QPoint()
+        self._moving_item: QGraphicsItem | None = None
+        self._move_before = QPointF()
+        self._erased: set[int] = set()
+        self.setFrameShape(QGraphicsView.Shape.NoFrame)
+        self.setRenderHints(QPainter.RenderHint.Antialiasing |
+                            QPainter.RenderHint.TextAntialiasing |
+                            QPainter.RenderHint.SmoothPixmapTransform)
+        self.setViewportUpdateMode(QGraphicsView.ViewportUpdateMode.MinimalViewportUpdate)
+        self.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorUnderMouse)
+        self.setResizeAnchor(QGraphicsView.ViewportAnchor.AnchorViewCenter)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setBackgroundBrush(Qt.GlobalColor.white)
+        self.setMouseTracking(True)
+        self.setCursor(Qt.CursorShape.CrossCursor)
+        self.centerOn(0, 0)
+
+    def set_tool(self, tool: str) -> None:
+        self.tool = tool
+        self._erased.clear()
+        selectable = tool == "select"
+        for item in self.board_scene.items():
+            if item.flags() & QGraphicsItem.GraphicsItemFlag.ItemIsSelectable:
+                item.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable, selectable)
+        self.setDragMode(QGraphicsView.DragMode.RubberBandDrag if selectable else
+                         QGraphicsView.DragMode.NoDrag)
+        self.setCursor({
+            "select": Qt.CursorShape.ArrowCursor,
+            "hand": Qt.CursorShape.OpenHandCursor,
+            "eraser": Qt.CursorShape.PointingHandCursor,
+            "text": Qt.CursorShape.IBeamCursor,
+        }.get(tool, Qt.CursorShape.CrossCursor))
+
+    def set_ink_style(self, color: str | None = None, width: float | None = None,
+                      opacity: float | None = None, smoothing: float | None = None) -> None:
+        if color is not None:
+            self.ink_color = QColor(color)
+        if width is not None:
+            self.ink_width = max(1.0, float(width))
+        if opacity is not None:
+            self.ink_opacity = min(1.0, max(0.05, float(opacity)))
+        if smoothing is not None:
+            self.smoothing = min(1.0, max(0.0, float(smoothing)))
+
+    def add_item(self, item: QGraphicsItem, label: str = "Add ink") -> None:
+        self.undo_stack.push(AddItemCommand(self.board_scene, item, label))
+        self.changed.emit()
+
+    def set_zoom(self, value: float) -> None:
+        target = min(4.0, max(0.25, value))
+        current = self.transform().m11()
+        self.scale(target / current, target / current)
+        self.zoomChanged.emit(target)
+
+    def zoom_by(self, factor: float) -> None:
+        self.set_zoom(self.transform().m11() * factor)
+
+    def fit_content(self) -> None:
+        bounds = QRectF()
+        for item in self.board_scene.items():
+            if isinstance(item, (StrokeItem, BoardTextItem)):
+                item_bounds = item.sceneBoundingRect()
+                bounds = item_bounds if bounds.isNull() else bounds.united(item_bounds)
+        if bounds.isNull() or bounds.width() < 1 or bounds.height() < 1:
+            self.resetTransform()
+            self.centerOn(0, 0)
+        else:
+            bounds.adjust(-48, -48, 48, 48)
+            self.fitInView(bounds, Qt.AspectRatioMode.KeepAspectRatio)
+        self.zoomChanged.emit(self.transform().m11())
+
+    def mousePressEvent(self, event) -> None:  # noqa: N802 - Qt API
+        scene_pos = self.mapToScene(event.position().toPoint())
+        self.pointerMoved.emit(scene_pos)
+        if event.button() == Qt.MouseButton.MiddleButton or (
+            event.button() == Qt.MouseButton.LeftButton and
+            (self.tool == "hand" or self._space_pan)
+        ):
+            self._panning = True
+            self._pan_origin = event.position().toPoint()
+            self.setCursor(Qt.CursorShape.ClosedHandCursor)
+            event.accept()
+            return
+        if event.button() != Qt.MouseButton.LeftButton:
+            super().mousePressEvent(event)
+            return
+        if self.tool == "select":
+            hit = self.itemAt(event.position().toPoint())
+            self._moving_item = hit if isinstance(hit, (StrokeItem, BoardTextItem)) else None
+            self._move_before = self._moving_item.pos() if self._moving_item else QPointF()
+            super().mousePressEvent(event)
+            return
+        if self.tool == "text":
+            self.textRequested.emit(scene_pos)
+            event.accept()
+            return
+        if self.tool == "eraser":
+            self._erased.clear()
+            self._erase_at(scene_pos)
+            event.accept()
+            return
+        if self.tool not in self.DRAW_TOOLS:
+            super().mousePressEvent(event)
+            return
+        self._active_start = QPointF(scene_pos)
+        color = QColor(self.ink_color)
+        width = self.ink_width
+        opacity = self.ink_opacity
+        kind = "stroke"
+        if self.tool == "pencil":
+            color.setAlphaF(color.alphaF() * 0.70)
+            width = max(1.0, width * 0.8)
+            opacity *= 0.78
+        elif self.tool == "highlighter":
+            width = max(8.0, width * 3.2)
+            opacity *= 0.27
+        elif self.tool in ("rectangle", "ellipse", "line"):
+            kind = self.tool
+        self._active_item = StrokeItem([scene_pos], color.name(QColor.NameFormat.HexArgb),
+                                       width, opacity, kind, self.smoothing)
+        self.board_scene.addItem(self._active_item)
+        event.accept()
+
+    def mouseMoveEvent(self, event) -> None:  # noqa: N802 - Qt API
+        scene_pos = self.mapToScene(event.position().toPoint())
+        self.pointerMoved.emit(scene_pos)
+        if self._panning:
+            current = event.position().toPoint()
+            delta = current - self._pan_origin
+            self._pan_origin = current
+            self.horizontalScrollBar().setValue(self.horizontalScrollBar().value() - delta.x())
+            self.verticalScrollBar().setValue(self.verticalScrollBar().value() - delta.y())
+            event.accept()
+            return
+        if self.tool == "eraser" and event.buttons() & Qt.MouseButton.LeftButton:
+            self._erase_at(scene_pos)
+            event.accept()
+            return
+        if self._active_item is not None and event.buttons() & Qt.MouseButton.LeftButton:
+            if self._active_item.kind in ("rectangle", "ellipse", "line"):
+                self._active_item.points = [self._active_start, scene_pos]
+                self._active_item.rebuild()
+            elif hypot(scene_pos.x() - self._active_item.points[-1].x(),
+                       scene_pos.y() - self._active_item.points[-1].y()) >= 0.7:
+                self._active_item.append_point(scene_pos)
+            event.accept()
+            return
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event) -> None:  # noqa: N802 - Qt API
+        if self._panning and event.button() in (Qt.MouseButton.LeftButton, Qt.MouseButton.MiddleButton):
+            self._panning = False
+            self.setCursor(Qt.CursorShape.OpenHandCursor if self.tool == "hand" else
+                           Qt.CursorShape.CrossCursor)
+            event.accept()
+            return
+        if self.tool == "select":
+            super().mouseReleaseEvent(event)
+            item = self._moving_item
+            self._moving_item = None
+            if item is not None and item.scene() is self.board_scene and item.pos() != self._move_before:
+                self.undo_stack.push(MoveItemCommand(item, self._move_before, item.pos()))
+                self.changed.emit()
+            return
+        if self._active_item is not None:
+            item, self._active_item = self._active_item, None
+            if item.kind in ("rectangle", "ellipse", "line"):
+                item.points = [self._active_start, self.mapToScene(event.position().toPoint())]
+                item.rebuild()
+            if item.scene() is self.board_scene:
+                self.board_scene.removeItem(item)
+            self.add_item(item, "Add shape" if item.kind != "stroke" else "Add stroke")
+            event.accept()
+            return
+        if self.tool == "eraser":
+            self.changed.emit()
+        super().mouseReleaseEvent(event)
+
+    def wheelEvent(self, event) -> None:  # noqa: N802 - Qt API
+        if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
+            self.zoom_by(1.12 if event.angleDelta().y() > 0 else 1 / 1.12)
+            event.accept()
+            return
+        super().wheelEvent(event)
+
+    def keyPressEvent(self, event) -> None:  # noqa: N802 - Qt API
+        if event.key() == Qt.Key.Key_Space and not event.isAutoRepeat():
+            self._space_pan = True
+            self.setCursor(Qt.CursorShape.OpenHandCursor)
+            event.accept()
+            return
+        super().keyPressEvent(event)
+
+    def keyReleaseEvent(self, event) -> None:  # noqa: N802 - Qt API
+        if event.key() == Qt.Key.Key_Space and not event.isAutoRepeat():
+            self._space_pan = False
+            if not self._panning:
+                self.setCursor(Qt.CursorShape.OpenHandCursor if self.tool == "hand" else
+                               Qt.CursorShape.CrossCursor)
+            event.accept()
+            return
+        super().keyReleaseEvent(event)
+
+    def _erase_at(self, scene_pos: QPointF) -> None:
+        radius = max(7.0, self.ink_width * 2)
+        area = QRectF(scene_pos.x() - radius, scene_pos.y() - radius,
+                      radius * 2, radius * 2)
+        for item in self.board_scene.items(area):
+            if not isinstance(item, (StrokeItem, BoardTextItem)) or id(item) in self._erased:
+                continue
+            if isinstance(item, StrokeItem):
+                if not item.shape().intersects(item.mapFromScene(area)):
+                    continue
+                if item.kind != "stroke" and not item.shape().contains(item.mapFromScene(scene_pos)):
+                    continue
+            self._erased.add(id(item))
+            self.undo_stack.push(DeleteItemCommand(self.board_scene, item))
+            self.changed.emit()

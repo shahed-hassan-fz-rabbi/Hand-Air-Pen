@@ -1,0 +1,4 @@
+# Pin the OpenCV contrib build used by the demo and MediaPipe Tasks.
+mediapipe==1.4.0
+opencv-contrib-python==5.1.0.95
+numpy==2.5.5
