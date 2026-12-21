@@ -7,7 +7,7 @@ import {
   ArrowLeft, Check, Circle, Cloud, Copy, Download, Eraser, FileUp, Hand, Highlighter,
   Layers2, LockKeyhole, Maximize, Minus, Moon, MousePointer2, Palette,
   PenLine, Plus, Redo2, RectangleHorizontal, Save, Slash, StickyNote, Sun, Type,
-  Undo2, UnlockKeyhole, X,
+  Undo2, UnlockKeyhole, UsersRound, X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { AirWritingControl } from "@/components/board/air-writing-control";
@@ -18,6 +18,9 @@ import { parseBoardFile, serializeBoardFile, type BoardDocument, type BoardObjec
 import { orderedItemIndices } from "@/lib/canvas-renderer";
 import { createTemplateDocument } from "@/lib/board-templates";
 import { createLocalBoard, getBoard, saveBoard } from "@/lib/board-store";
+import { loadCloudBoard, saveCloudSnapshot } from "@/lib/supabase/boards";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { useBoardRealtime } from "@/components/board/use-board-realtime";
 
 const TOOLBAR: { id: CanvasTool; label: string; shortcut?: string; icon: LucideIcon }[] = [
   { id: "select", label: "Select", shortcut: "V", icon: MousePointer2 },
@@ -71,6 +74,9 @@ export function BoardEditor() {
   const darkTheme = useSyncExternalStore(subscribeBoardTheme, getBoardThemeSnapshot, getServerBoardThemeSnapshot);
   const [sensitivity, setSensitivity] = useState<SensitivityPreset>("natural");
   const clipboard = useRef<BoardObject[]>([]);
+  const cloudTarget = useRef<{ id: string; revision: number } | null>(null);
+  const [isCloudBoard, setIsCloudBoard] = useState(false);
+  const [cloudBoardId, setCloudBoardId] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -83,7 +89,29 @@ export function BoardEditor() {
           return;
         }
         const record = await getBoard(boardId);
-        if (!record) throw new Error("This board is not saved in this browser.");
+        if (!record && isSupabaseConfigured()) {
+          const cloud = await loadCloudBoard(boardId);
+          if (cloud) {
+            await saveBoard(boardId, cloud.document, { cloudId: cloud.id, cloudRevision: cloud.revision });
+            cloudTarget.current = { id: cloud.id, revision: cloud.revision };
+            setCloudBoardId(cloud.id);
+            if (!cancelled) {
+              setIsCloudBoard(true);
+              setBoard(cloud.document);
+              boardRef.current = cloud.document;
+              setLoading(false);
+              setStatus("Cloud board saved on this device");
+              setTimeout(() => canvasRef.current?.fit(), 80);
+            }
+            return;
+          }
+        }
+        if (!record) throw new Error("This board is not saved in this browser or available to your account.");
+        if (record.cloudId && record.cloudRevision) {
+          cloudTarget.current = { id: record.cloudId, revision: record.cloudRevision };
+          setCloudBoardId(record.cloudId);
+          setIsCloudBoard(true);
+        }
         if (!cancelled) {
           setBoard(record.document);
           boardRef.current = record.document;
@@ -101,18 +129,39 @@ export function BoardEditor() {
 
   useEffect(() => { boardRef.current = board; }, [board]);
 
+  const receiveCollaborativeDocument = useCallback((next: BoardDocument) => {
+    if (boardRef.current && JSON.stringify(boardRef.current) === JSON.stringify(next)) return;
+    boardRef.current = next;
+    setBoard(next);
+    setStatus("Live collaborator update received");
+  }, []);
+  const realtime = useBoardRealtime({ boardId: cloudBoardId, enabled: isCloudBoard, document: board, onRemoteDocument: receiveCollaborativeDocument });
+
   useEffect(() => {
     if (!board || loading || boardId === "new") return;
     const timer = window.setTimeout(() => {
-      void saveBoard(boardId, board).then(() => {
-        if (boardRef.current === board) setStatus("Saved on this device");
-      }).catch((reason: unknown) => setStatus(reason instanceof Error ? reason.message : "Local save failed"));
+      void (async () => {
+        const target = cloudTarget.current;
+        await saveBoard(boardId, board, target ? { cloudId: target.id, cloudRevision: target.revision } : undefined);
+        if (target && navigator.onLine) {
+          try {
+            const revision = await saveCloudSnapshot(target.id, target.revision, board);
+            target.revision = revision;
+            await saveBoard(boardId, board, { cloudId: target.id, cloudRevision: revision });
+            if (boardRef.current === board) setStatus("Saved on this device and in the cloud");
+          } catch (reason) {
+            if (boardRef.current === board) setStatus(reason instanceof Error ? reason.message : "Cloud save failed. Your device copy is safe.");
+          }
+        } else if (boardRef.current === board) {
+          setStatus(target ? "Saved on this device · cloud sync will resume online" : "Saved on this device");
+        }
+      })().catch((reason: unknown) => setStatus(reason instanceof Error ? reason.message : "Local save failed"));
     }, 420);
     return () => {
       window.clearTimeout(timer);
       void saveBoard(boardId, board).catch(() => undefined);
     };
-  }, [board, boardId, loading]);
+  }, [board, boardId, loading, isCloudBoard]);
 
   const selectedIndex = selectedIndices.length === 1 ? selectedIndices[0] : null;
   const selected = useMemo(() => selectedIndex === null ? null : board?.items[selectedIndex] ?? null, [board, selectedIndex]);
@@ -359,7 +408,7 @@ export function BoardEditor() {
           <BrandLogo compact />
           <span className="hidden h-7 w-px bg-[var(--line)] sm:block" />
           <label className="min-w-0 flex-1 sm:flex-none"><span className="sr-only">Board title</span><input aria-label="Board title" value={board.title} onChange={(event) => updateTitle(event.target.value)} className="w-full max-w-[130px] truncate rounded-lg border border-transparent bg-transparent px-1 py-1.5 text-xs font-semibold text-[var(--primary-strong)] outline-none hover:border-[var(--line)] focus:border-[var(--accent)] sm:max-w-[230px] sm:px-2 sm:text-[15px]" /></label>
-          <span className="hidden items-center gap-1.5 text-[11px] text-[var(--quiet-ink)] lg:flex"><Cloud size={14} aria-hidden="true" />{status}</span>
+          <span className="hidden items-center gap-1.5 text-[11px] text-[var(--quiet-ink)] lg:flex">{realtime.connection === "connected" ? <><UsersRound size={14} aria-hidden="true" /><span>Live · {realtime.collaboratorCount + 1}</span></> : <><Cloud size={14} aria-hidden="true" />{status}</>}{realtime.notice && <span title={realtime.notice} className="ml-1 text-amber-700">· sync notice</span>}</span>
         </div>
         <div className="flex shrink-0 items-center gap-1.5 max-sm:w-full max-sm:justify-end sm:gap-2">
           <div className="flex items-center gap-1"><Button variant="ghost" size="icon" aria-label="Undo" title="Undo (Ctrl+Z)" onClick={undo}><Undo2 size={17} /></Button><Button variant="ghost" size="icon" aria-label="Redo" title="Redo (Ctrl+Y)" onClick={redo}><Redo2 size={17} /></Button></div>

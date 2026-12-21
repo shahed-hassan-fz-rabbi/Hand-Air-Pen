@@ -10,4 +10,4 @@ The offline core has no database today. Local projects should use SQLite with a 
 | `stroke_point` | `stroke_id`, `sequence`, `x`, `y`, `time_offset_ms` | Local normalized board coordinates; no camera frames |
 | `setting` | `key`, `value_json`, `updated_at` | Calibration and user preferences; calibration stays local |
 
-Use foreign keys and cascading delete for project/page/stroke ownership. Store a schema version and make migrations recoverable. Cloud tables for users, devices, subscriptions, licenses, payments, support, and audit logs require a separate reviewed API/security design before implementation.
+Use foreign keys and cascading delete for project/page/stroke ownership. Store a schema version and make migrations recoverable. The browser prototype stores guest boards in IndexedDB; the Windows prototype stores versioned `.likhio` files and recovery data. The separate cloud schema, RLS rules, and current gaps are documented in [SAAS_DATABASE_SCHEMA.md](SAAS_DATABASE_SCHEMA.md). Hosted use still requires review of authorization, retention, and recovery behavior.

@@ -6,11 +6,12 @@ The browser product lives in this separate Next.js App Router package. The exist
 
 - A public Likhio homepage links to a functional local workspace and browser whiteboard.
 - Guest boards are stored in IndexedDB in the current browser. No account is required to create one.
+- A local Supabase foundation is available for email/password auth, password recovery, personal workspace profiles, local-board import, cloud board listing, and optimistic snapshot autosave. IndexedDB remains an offline copy.
 - The canvas supports mouse/stylus ink, highlighter, eraser, sticky notes, text, shapes, single-object move, pan, cursor-anchored zoom, undo/redo, local auto-save, `.likhio` import/export, PNG export, and presentation mode.
 - Air Writing asks for camera permission only after the user starts it. MediaPipe Tasks Vision, WASM, and the hand model are served from this site and inference runs in a Web Worker on the local CPU. Camera frames are passed to that worker only; the web app has no frame upload endpoint.
 - Manrope, Hind Siliguri, and the official Likhio logo are local assets. shadcn/ui conventions and Radix Slot power the shared button primitive; Lucide supplies icons.
 
-This is one browser product slice, not the complete public website or account-based SaaS. The homepage currently links to the working local workspace; feature pages, tutorials, legal/contact flows, accounts, teams, cloud boards, collaboration, payments, and subscriptions are still planned.
+This is one browser product slice and a local SaaS foundation, not the complete public website or production service. Team management, invitation delivery, folders, live cursor rendering, comments UI, complete cloud board controls, durable offline CRDT replay, payments, subscriptions, hosted Auth/OAuth, and production deployment remain incomplete.
 
 ## Local vision assets
 
@@ -24,7 +25,7 @@ The browser reads and writes the desktop prototype's `likhio-board` JSON format,
 
 ## Verification
 
-Run `npm run typecheck`, `npm run lint`, `npm test`, and `npm run build` from this directory. The app is still a local-first prototype: cloud accounts, team workspaces, cloud sync, collaboration, billing, and production deployment are not implemented.
+Run `npm run typecheck`, `npm run lint`, `npm test`, and `npm run build` from this directory. For local database verification, start Supabase, run `npx supabase db reset --no-seed`, `npx supabase db lint --local --schema public`, and `npx supabase test db`. See root `docs/AUTH_SETUP.md`, `docs/SAAS_DATABASE_SCHEMA.md`, `docs/SECURITY.md`, and `docs/DEPLOYMENT.md`. Hosted provider setup and production deployment are not verified.
 
 ## Dependency and model notices
 

@@ -12,6 +12,8 @@ web/node_modules/
 web/.next/
 web/out/
 web/coverage/
+web/.env.local
+web/supabase/.temp/
 web/*.tsbuildinfo
 web/public/mediapipe/wasm/*
 web/public/models/*.task

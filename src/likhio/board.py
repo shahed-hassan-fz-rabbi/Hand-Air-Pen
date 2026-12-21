@@ -25,7 +25,8 @@ class StrokeItem(QGraphicsPathItem):
     def __init__(self, points: list[QPointF], color: str, width: float,
                  opacity: float = 1.0, kind: str = "stroke", smoothing: float = 0.65,
                  rotation: float = 0.0, locked: bool = False,
-                 group_id: str | None = None, layer: float | None = None):
+                 group_id: str | None = None, layer: float | None = None,
+                 object_id: str | None = None):
         super().__init__()
         self.points = [QPointF(p) for p in points]
         self.color = QColor(color)
@@ -37,6 +38,7 @@ class StrokeItem(QGraphicsPathItem):
         self.locked = bool(locked)
         self.group_id = group_id
         self.layer = float(layer) if layer is not None else None
+        self.object_id = object_id
         self.setOpacity(self.opacity_value)
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable, True)
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable, not self.locked)
@@ -118,6 +120,8 @@ class StrokeItem(QGraphicsPathItem):
             record["locked"] = True
         if self.group_id:
             record["group_id"] = self.group_id
+        if self.object_id:
+            record["id"] = self.object_id
         return record
 
 
@@ -129,7 +133,8 @@ class BoardTextItem(QGraphicsTextItem):
                  background_color: str | None = None,
                  text_width: float | None = None, padding: float = 14.0,
                  rotation: float = 0.0, locked: bool = False,
-                 group_id: str | None = None, layer: float | None = None):
+                 group_id: str | None = None, layer: float | None = None,
+                 object_id: str | None = None):
         super().__init__(text)
         self.text_color = QColor(color)
         self.font_family = font_family
@@ -141,6 +146,7 @@ class BoardTextItem(QGraphicsTextItem):
         self.locked = bool(locked)
         self.group_id = group_id
         self.layer = float(layer) if layer is not None else None
+        self.object_id = object_id
         self.setDefaultTextColor(self.text_color)
         self.setFont(QFont(font_family, self.font_size))
         if self.background_color and self.background_color.isValid():
@@ -185,6 +191,8 @@ class BoardTextItem(QGraphicsTextItem):
             record["locked"] = True
         if self.group_id:
             record["group_id"] = self.group_id
+        if self.object_id:
+            record["id"] = self.object_id
         return record
 
 

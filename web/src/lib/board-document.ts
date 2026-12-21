@@ -5,6 +5,7 @@ export type Point = [number, number];
 export type StrokeKind = "stroke" | "rectangle" | "ellipse" | "line";
 
 export interface StrokeObject {
+  id?: string;
   type: StrokeKind;
   points: Point[];
   color: string;
@@ -20,6 +21,7 @@ export interface StrokeObject {
 
 export interface TextObject {
   type: "text";
+  id?: string;
   text: string;
   position: Point;
   color: string;
@@ -91,6 +93,9 @@ function color(value: unknown, label: string): string {
 }
 
 function editingMetadata(raw: Record<string, unknown>, label: string) {
+  if (raw.id !== undefined && (typeof raw.id !== "string" || !/^[A-Za-z0-9_-]{1,80}$/.test(raw.id))) {
+    throw new Error(`${label} has an invalid object identifier.`);
+  }
   const rotation = Number(raw.rotation ?? 0);
   if (!Number.isFinite(rotation) || Math.abs(rotation) > 36000) {
     throw new Error(`${label} has an invalid rotation.`);
@@ -110,6 +115,7 @@ function editingMetadata(raw: Record<string, unknown>, label: string) {
     throw new Error(`${label} has an invalid layer.`);
   }
   return {
+    ...(typeof raw.id === "string" ? { id: raw.id } : {}),
     ...(rotation !== 0 ? { rotation } : {}),
     ...(raw.locked === true ? { locked: true } : {}),
     ...(groupId ? { group_id: groupId } : {}),

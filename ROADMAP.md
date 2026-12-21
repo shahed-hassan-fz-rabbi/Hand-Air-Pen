@@ -4,26 +4,34 @@ Status reflects code checked into the current branch. See [FEATURE_MATRIX.md](FE
 
 ## Product direction — web-first SaaS plus Windows app
 
-The web application is the primary product surface. The existing Windows desktop application remains supported, and both platforms use the versioned `.likhio` document contract. Only the checked items below are implemented; cloud and production services are not implied by the local browser prototype.
+The web application is the primary product surface. The existing Windows desktop application remains supported, and both platforms use the versioned `.likhio` document contract. Local Supabase schema/auth scaffolding now exists, but hosted services and complete collaboration are not implied.
 
 1. **Shared design system — partial:** [x] Brand assets, Mist & Lagoon tokens, Manrope/Hind Siliguri, and Lucide are shared in the browser package. [ ] Complete component, accessibility, and responsive-state coverage.
 2. **Functional browser whiteboard — partial:** [x] Guest workspace, Canvas 2D ink/shapes/text/stickies, navigation, local save/history, export, multi-select/lasso, resize/rotate handles, copy/paste/duplicate, grouping, locking, layer order, and contextual actions. [ ] Smart guides, grid snapping, connectors, PDF import, robust crash recovery, and thousands-object profiling.
 3. **Browser AI Air Writing — partial:** [x] Local MediaPipe Tasks Vision worker, explicit camera start, adaptive filter, view-transform mapping, sensitivity presets, and local diagnostics panel. [ ] Physical browser/hardware validation, personal calibration, stronger gesture safeguards, and real handwriting tuning.
 4. **Marketing website — partial:** [x] Branded homepage linked to the working product. [ ] Feature pages, template gallery, education, pricing, downloads, tutorials, FAQ, contact, and legal content.
-5. **Authentication and dashboard — partial:** [x] Local guest dashboard with recent/starred/search/trash views. [ ] Account, team, permission, and subscription flows.
-6. **Cloud board storage — planned:** [ ] PostgreSQL metadata, S3-compatible board assets, Redis where useful, safe sync, and recovery.
-7. **Real-time collaboration — planned:** [ ] Choose and validate CRDT semantics, then add WebSockets, presence, sharing, roles, comments, and history.
+5. **Authentication and dashboard — partial:** [x] SSR sign in/up, email recovery, callback, profile editing, personal workspace schema, local-board import, and cloud board listing. [ ] Team management, invite delivery, and complete cloud board controls.
+6. **Cloud board storage — partial:** [x] Private board/storage schema, RLS, optimistic snapshot RPC, and local-first sync. [ ] Robust conflict merge, cloud trash/star controls, backup/recovery, and hosted validation.
+7. **Real-time collaboration — partial:** [x] Private Realtime authorization, Yjs update transport, participant presence count, and version rows. [ ] Live cursors, invitation/share management, comments UI, and version restore.
 8. **Windows desktop integration — partial:** [x] Desktop and browser import/export share `.likhio` JSON. [ ] Automatic cloud sync and offline conflict handling.
 9. **Subscription and admin — planned:** [ ] Billing, licensing, and operational controls after account and product requirements.
 10. **Production testing and deployment — planned:** [ ] Browser/device matrix, accessibility/privacy/security/license review, release pipeline, and monitoring.
 
-The package is a working local-first prototype. It is not yet an account-based SaaS, cloud-connected collaboration product, or production deployment.
+The package remains a local-first prototype with an in-progress local SaaS foundation. It is not yet a complete account-based SaaS, real-time collaboration product, or production deployment.
 
 ## Brand and offline desktop foundation — prototype
 
 - [x] Preserve the supplied Likhio logo and Mist & Lagoon palette.
 - [x] Build a Windows whiteboard shell with local vector ink, shapes, text, project save/recovery, export, presentation, and bilingual UI.
 - [x] Keep camera frames local and start tracking only after a user action.
+
+## SaaS foundation — local prototype
+
+- [x] Add local Supabase Auth, profile/workspace/board schema, RLS, private Storage buckets, and Realtime permission policies.
+- [x] Add auth routes, personal account settings, idempotent guest-board import, and revision-checked cloud snapshot writes.
+- [x] Add Yjs Broadcast/presence transport for cloud boards.
+- [ ] Add live cursor rendering and complete invite, sharing, and collaboration user flows.
+- [ ] Validate hosted Google, Resend, Vercel, security, backups, and production operations after credentials and approval are available.
 
 ## Milestone 1 — Infinite canvas and vector engine
 

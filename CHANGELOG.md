@@ -2,6 +2,12 @@
 
 # Unreleased — Professional refinement
 
+- Add a local Supabase SaaS foundation with profile/workspace/board/version/access tables, private storage policies, and private Realtime authorization rules.
+- Add SSR email/password authentication, password recovery, Google OAuth initiation, account profile settings, typed account deletion, and idempotent import of local `.likhio` boards.
+- Add optimistic cloud snapshot autosave that keeps the IndexedDB copy and reports revision conflicts; hosted OAuth, email delivery, live cursors, and deployment remain unconfigured.
+- Add a Yjs board adapter with stable IDs for legacy items, private Realtime Broadcast updates, and participant presence count for cloud boards.
+- Add `AUTH_SETUP.md`, `DEPLOYMENT.md`, `SECURITY.md`, and `SAAS_DATABASE_SCHEMA.md`; deployment remains documentation only.
+
 - Add browser multi-object selection, lasso, resize/rotate handles, object clipboard shortcuts, grouping, locking, layer order, and contextual editing controls.
 - Add desktop batch movement history and right-click duplicate, group/ungroup, lock/unlock, layer order, and delete actions.
 - Preserve optional rotation, lock, group, and layer metadata in shared `.likhio` documents; test a shared browser fixture through desktop round-trip.

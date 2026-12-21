@@ -1,5 +1,15 @@
 # Progress
 
+## 2026-12-18 — SaaS infrastructure foundation
+
+- Added the first Supabase migration for profiles, personal/team workspaces, memberships, boards, version rows, board permissions, comments, invitations, private assets, account settings, and reserved billing records.
+- Added row-level policies for board/workspace data, private Storage buckets, and private board Broadcast/Presence topics. Board writes go through authorization-checked RPCs; snapshots use expected revisions and append version records.
+- Added SSR email/password auth, recovery/callback routes, Google OAuth initiation, account profile editing, local-board import, cloud board listing, and signed-in snapshot sync. Device copies remain available offline.
+- Added a tested Yjs document adapter and private Realtime Broadcast transport with online participant presence. Presence count is shown; collaborator cursors and full offline CRDT replay remain future work.
+- Extended the shared `.likhio` contract additively with stable object IDs and preserved them through Windows load/save; the shared browser fixture now verifies the cross-platform round trip.
+- Added local pgTAP tests and Auth/deployment/security/schema setup docs. No remote Supabase, Google, Resend, or Vercel credentials were configured, and nothing was deployed.
+- Remaining: add live cursor rendering, finish invitation and cloud board management UI, complete remote security review, and run hosted email/OAuth/deployment tests only after credentials and approval.
+
 ## 2026-12-18 — Professional product refinement
 
 - Reviewed the desktop and browser implementations against `FEATURE_MATRIX.md`, `ROADMAP.md`, existing test records, and current screens. The web application remains local-first; account, cloud, collaboration, and paid services are not present.

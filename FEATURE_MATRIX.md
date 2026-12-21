@@ -10,20 +10,23 @@ Status is based on the checked-in code, not the product brief. **Implemented** m
 | Public website | Interactive live Air Writing demo | Planned | Air Writing works inside the browser board after explicit camera activation; no homepage demo flow. |
 | Public website | Templates, education, pricing, downloads, tutorials, FAQ, contact, and legal pages | Planned | Not present as complete public pages. |
 | Browser workspace | Guest use without signup | Implemented | Temporary boards work locally in the current browser without an account. |
-| Browser workspace | Recent, starred, search, and trash views | Partial | IndexedDB dashboard supports local boards, search, favorites, and trash; there are no users or team scopes. |
-| Browser workspace | Authentication, teams, folders, sharing roles, subscriptions | Planned | No auth or cloud service exists. |
+| Browser workspace | Recent, starred, search, and trash views | Partial | IndexedDB dashboard supports local boards, search, favorites, and trash; signed-in users can also list cloud boards. Team scopes and cloud trash/star controls are not in the UI. |
+| Browser workspace | Email/password auth and Google sign-in flow | Partial | SSR cookie setup, signup, signin, recovery, callback, and OAuth initiation exist. Local email tests are possible; hosted Google credentials and delivery are unconfigured. |
+| Browser workspace | Teams, folders, sharing roles, subscriptions | Partial | Role and account tables/policies exist. Team management, invite UI/delivery, folders, billing, and subscription UI are absent. |
+| Browser canvas | Cloud board import and optimistic snapshot autosave | Partial | Signed-in boards can be imported idempotently and snapshot saves preserve offline copies. Conflict UX is conservative; offline Yjs replay and robust recovery/merge are not wired. |
 | Browser canvas | Infinite-feeling Canvas 2D workspace, pan, cursor zoom, touch pinch | Implemented | World/screen transforms, pointer navigation, and pointer-centered zoom are active. |
 | Browser canvas | Pen/stylus ink, highlighter, eraser, shapes, text, sticky notes | Implemented | Local vector objects share rendering, history, and `.likhio` persistence. |
 | Browser canvas | Multi-select, lasso, move, resize, rotate, duplicate, copy/paste, group, lock, layers, context menu | Partial | Multi-selection, lasso, handles, keyboard clipboard actions, grouping, lock state, layer controls, and contextual actions are implemented; smart alignment and grid snapping are not. Desktop interactions do not yet expose the full transform set. |
 | Browser canvas | Editable strokes and contextual object properties | Partial | Selection properties support ink color/width, text/card properties, lock, rotation, and layer order; point-by-point path editing is not present. |
 | Browser canvas | Background customization, light/dark chrome, fullscreen/focus | Partial | Paper color/pattern and chrome theme controls work locally; fullscreen is available. OS theme following and mobile fit-on-open refinement remain. |
 | Browser canvas | Local autosave, undo/redo, `.likhio`/PNG export, presentation | Implemented | IndexedDB is the browser persistence layer; exports are local. |
-| Browser canvas | Real-time collaboration, comments, version history, PDF annotation | Planned | No server, shared operation model, comment service, or PDF import exists. |
+| Browser canvas | Real-time collaboration, comments, version history, PDF annotation | Partial | Cloud boards use Yjs updates over private Supabase Broadcast and show online participant count; durable snapshot saves are revision checked. Live cursors, robust cross-session recovery, comment UI, version browser, and PDF import are not implemented. |
 | Browser Air Writing | Local MediaPipe worker and explicit camera permission | Partial | Same-origin model/WASM and worker adapter are implemented; physical-browser camera and low-end device validation remain. |
 | Browser Air Writing | Zoom/pan coordinate mapping, adaptive filter, sensitivity presets, local diagnostics | Implemented | Natural/Smooth/Precision presets and local camera/tracking/render metrics are exposed; camera hardware validation and calibration remain outstanding. |
 | Browser Air Writing | Gesture navigation, handwriting OCR, Bengali/English recognition | Planned | Only guarded draw/hover ink exists; no recognition or navigation gestures. |
-| Desktop/web integration | Shared brand, project JSON, local import/export | Partial | Version 1 `.likhio` JSON is shared; optional sticky-note styling is additive. There is no automatic device sync. |
-| Platform | Web account/cloud infrastructure, deployment, production operations | Planned | No backend, database, object storage, WebSocket service, or deployment is included. |
+| Desktop/web integration | Shared brand, project JSON, local import/export | Partial | Version 1 `.likhio` JSON is shared; additive styling, editing metadata, and stable object IDs round-trip. Cloud sync exists for signed-in browser boards, but desktop cloud sync is not implemented. |
+| Platform | Local Supabase schema, RLS, private storage, realtime access rules | Partial | One local migration and pgTAP checks are present. Hosted project, production operations, invitation delivery, and release security review are outstanding. |
+| Platform | Deployment | Planned | Vercel and hosted Supabase configuration is documented; no public project or deployment was created. |
 
 ## Windows desktop — canvas engine
 

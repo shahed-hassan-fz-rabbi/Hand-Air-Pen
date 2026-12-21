@@ -6,6 +6,7 @@ import json
 from math import isfinite
 import os
 from pathlib import Path
+import re
 from tempfile import NamedTemporaryFile
 
 from PySide6.QtCore import QPointF
@@ -27,6 +28,9 @@ def _pair(value) -> QPointF:
 
 
 def _editing_metadata(record: dict) -> dict:
+    object_id = record.get("id")
+    if object_id is not None and (not isinstance(object_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", object_id)):
+        raise ValueError("A board item has an invalid object identifier.")
     rotation = float(record.get("rotation", 0.0))
     if not isfinite(rotation) or abs(rotation) > 36000:
         raise ValueError("A board item has an invalid rotation.")
@@ -40,7 +44,8 @@ def _editing_metadata(record: dict) -> dict:
     layer = None if layer_value is None else float(layer_value)
     if layer is not None and (not isfinite(layer) or abs(layer) > 1_000_000):
         raise ValueError("A board item has an invalid layer.")
-    return {"rotation": rotation, "locked": locked, "group_id": group_id, "layer": layer}
+    return {"rotation": rotation, "locked": locked, "group_id": group_id,
+            "layer": layer, "object_id": object_id}
 
 
 def serialise_board(title: str, scene: BoardScene) -> dict:

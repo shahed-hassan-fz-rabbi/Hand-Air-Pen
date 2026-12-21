@@ -8,6 +8,8 @@ export interface BoardRecord {
   updatedAt: number;
   starred: boolean;
   trashedAt: number | null;
+  cloudId?: string | null;
+  cloudRevision?: number | null;
 }
 
 const DATABASE = "likhio-local-workspace";
@@ -56,7 +58,7 @@ export async function getBoard(id: string): Promise<BoardRecord | null> {
   });
 }
 
-export async function saveBoard(id: string, document: BoardDocument): Promise<BoardRecord> {
+export async function saveBoard(id: string, document: BoardDocument, cloudState?: { cloudId: string; cloudRevision: number }): Promise<BoardRecord> {
   const db = await openDatabase();
   const transaction = db.transaction(STORE, "readwrite");
   const store = transaction.objectStore(STORE);
@@ -72,6 +74,8 @@ export async function saveBoard(id: string, document: BoardDocument): Promise<Bo
         updatedAt: Date.now(),
         starred: previousRequest.result?.starred ?? false,
         trashedAt: previousRequest.result?.trashedAt ?? null,
+        cloudId: cloudState?.cloudId ?? previousRequest.result?.cloudId ?? null,
+        cloudRevision: cloudState?.cloudRevision ?? previousRequest.result?.cloudRevision ?? null,
       };
       store.put(record);
       resolve();
@@ -80,6 +84,10 @@ export async function saveBoard(id: string, document: BoardDocument): Promise<Bo
   });
   await transactionDone(transaction);
   return record!;
+}
+
+export function setBoardCloudState(id: string, cloudId: string, cloudRevision: number): Promise<void> {
+  return updateBoard(id, (board) => ({ ...board, cloudId, cloudRevision }));
 }
 
 export async function createLocalBoard(document: BoardDocument): Promise<string> {

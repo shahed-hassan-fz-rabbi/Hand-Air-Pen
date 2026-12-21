@@ -1,5 +1,17 @@
 # Test report
 
+## SaaS infrastructure foundation — local verification
+
+- `cd web && npm run typecheck`: passed.
+- `cd web && npm run lint`: exited successfully with 7 pre-existing editor/canvas hook/style warnings; no lint errors were reported for the auth, SaaS, or Yjs files.
+- `cd web && npm test`: 13 tests passed across 2 files, including 2 Yjs adapter tests for stable IDs and merging concurrent independent object additions.
+- `cd web && npm run build`: optimized Next.js production build passed and includes `/account` plus auth routes.
+- `npx supabase db reset --no-seed`: local migration applied successfully. `npx supabase test db`: 8 pgTAP assertions passed for profile isolation, workspace initialization, private board isolation, revision writes/conflicts, and version history.
+- `npx supabase db lint --local --schema public`: no public-schema errors. The full default lint also visits the local `extensions` schema and reports an upstream `extensions.apply_pg_net_grants` reference to a missing `extensions.grant_pg_net_api_access` function; the project migration did not create that function.
+- `npm audit --omit=dev`: 0 production dependency vulnerabilities.
+- `python -m unittest discover -s tests -v` with the project source on `PYTHONPATH` and Qt offscreen: 29 tests passed. The shared `.likhio` round-trip fixture now includes stable IDs and confirms the Windows load/save path preserves them.
+- No hosted Supabase, Google OAuth, Resend email delivery, Vercel deployment, physical camera, or multi-device live session was tested. Yjs Broadcast traffic is local-code tested via Y.Doc updates; hosted Realtime behavior and live cursor rendering remain unverified.
+
 ## Likhio Board 0.2.0 prototype refinement
 
 Status: automated suites passed in this checkout. Browser camera and representative-hardware checks remain unverified.

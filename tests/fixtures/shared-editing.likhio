@@ -11,6 +11,7 @@
   },
   "items": [
     {
+      "id": "shared-text-object",
       "type": "text",
       "text": "Editable sticky note",
       "position": [128.25, -64.5],
@@ -25,6 +26,7 @@
       "layer": 2
     },
     {
+      "id": "shared-stroke-object",
       "type": "stroke",
       "points": [[0.25, 1.5], [12.75, 18.25], [31.5, 4.125]],
       "color": "#FF269C93",
