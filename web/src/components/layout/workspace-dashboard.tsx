@@ -6,10 +6,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Archive, ArrowUpRight, Cloud, FileUp, FolderOpen, Grid2X2, Plus, Search, Star, Trash2, UserRound, UsersRound, X } from "lucide-react";
 import { BrandLogo } from "@/components/layout/brand-logo";
 import { BoardThumbnail } from "@/components/board/board-thumbnail";
+import { OfflineStorageStatus } from "@/components/layout/offline-storage-status";
 import { Button } from "@/components/ui/button";
 import { createBoardDocument, parseBoardFile } from "@/lib/board-document";
 import { createTemplateDocument } from "@/lib/board-templates";
-import { createLocalBoard, listBoards, moveBoardToTrash, permanentlyDeleteBoard, restoreBoard, setBoardStarred, type BoardRecord } from "@/lib/board-store";
+import { createLocalBoard, listBoards, localSaveFailureMessage, moveBoardToTrash, permanentlyDeleteBoard, restoreBoard, setBoardStarred, type BoardRecord } from "@/lib/board-store";
 import { type CloudBoard, getSignedInUserId, listCloudBoards } from "@/lib/supabase/boards";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 
@@ -72,9 +73,13 @@ export function WorkspaceDashboard() {
     .filter((board) => board.title.toLowerCase().includes(search.trim().toLowerCase())), [boards, search, view]);
 
   async function create(title = "Untitled Board", template = "blank") {
-    const document = template === "blank" ? createBoardDocument(title) : createTemplateDocument(template);
-    const id = await createLocalBoard(document);
-    router.push(`/board/${id}`);
+    try {
+      const document = template === "blank" ? createBoardDocument(title) : createTemplateDocument(template);
+      const id = await createLocalBoard(document);
+      router.push(`/board/${id}`);
+    } catch (reason) {
+      setError(localSaveFailureMessage(reason));
+    }
   }
 
   async function importFile(file?: File) {
@@ -91,23 +96,23 @@ export function WorkspaceDashboard() {
   }
 
   async function toggleStar(board: BoardRecord) {
-    await setBoardStarred(board.id, !board.starred);
-    await refresh();
+    try { await setBoardStarred(board.id, !board.starred); await refresh(); }
+    catch (reason) { setError(localSaveFailureMessage(reason)); }
   }
 
   async function remove(board: BoardRecord) {
-    await moveBoardToTrash(board.id);
-    await refresh();
+    try { await moveBoardToTrash(board.id); await refresh(); }
+    catch (reason) { setError(localSaveFailureMessage(reason)); }
   }
 
   async function restore(board: BoardRecord) {
-    await restoreBoard(board.id);
-    await refresh();
+    try { await restoreBoard(board.id); await refresh(); }
+    catch (reason) { setError(localSaveFailureMessage(reason)); }
   }
 
   async function deleteForever(board: BoardRecord) {
-    await permanentlyDeleteBoard(board.id);
-    await refresh();
+    try { await permanentlyDeleteBoard(board.id); await refresh(); }
+    catch (reason) { setError(localSaveFailureMessage(reason)); }
   }
 
   const title = view === "recent" ? "Your workspace" : view === "starred" ? "Starred boards" : "Trash";
@@ -173,7 +178,8 @@ export function WorkspaceDashboard() {
             {view === "recent" && <Button variant="primary" className="mt-5" onClick={() => void create()}><Plus size={15} aria-hidden="true" />Create board</Button>}
           </div>}
           {view === "recent" && cloudBoards.length > 0 && <section className="mt-12"><div className="flex items-center gap-2 border-b border-[var(--line)] pb-3"><Cloud size={16} className="text-[var(--accent)]" /><h2 className="text-sm font-semibold text-[var(--primary-strong)]">Cloud workspace</h2><span className="text-xs text-[var(--quiet-ink)]">Synced boards</span></div><div className="mt-5 grid gap-x-5 gap-y-7 sm:grid-cols-2 xl:grid-cols-3">{cloudBoards.filter((board) => board.title.toLowerCase().includes(search.trim().toLowerCase())).map((board) => <article key={board.id} className="min-w-0"><Link href={`/board/${board.id}`} className="card-shadow block aspect-[1.58] overflow-hidden rounded-2xl border border-[var(--line)] bg-white transition-[border-color,transform] hover:-translate-y-0.5 hover:border-[var(--accent)]"><BoardThumbnail document={board.document} /></Link><div className="mt-3 flex items-start justify-between gap-3"><div className="min-w-0"><Link className="truncate text-sm font-semibold text-[var(--primary-strong)] hover:underline" href={`/board/${board.id}`}>{board.title}</Link><div className="mt-1 text-xs text-[var(--quiet-ink)]">Cloud · edited {new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" }).format(board.updatedAt)}</div></div></div></article>)}</div></section>}
-          <div className="mt-10 flex flex-col gap-2 border-t border-[var(--line)] pt-4 text-xs leading-5 text-[var(--quiet-ink)] sm:flex-row sm:items-center sm:justify-between"><span>{signedIn ? "Local copies are available offline on this device." : "Guest boards stay in this browser until you export them."}</span><Link href="/" className="inline-flex items-center gap-1 font-semibold text-[var(--primary)] hover:underline">About Likhio <ArrowUpRight aria-hidden="true" size={13} /></Link></div>
+          <OfflineStorageStatus />
+          <div className="mt-5 flex flex-col gap-2 border-t border-[var(--line)] pt-4 text-xs leading-5 text-[var(--quiet-ink)] sm:flex-row sm:items-center sm:justify-between"><span>{signedIn ? "Local copies are available offline on this device." : "Guest boards stay in this browser until you export them."}</span><Link href="/" className="inline-flex items-center gap-1 font-semibold text-[var(--primary)] hover:underline">About Likhio <ArrowUpRight aria-hidden="true" size={13} /></Link></div>
         </main>
       </div>
     </div>

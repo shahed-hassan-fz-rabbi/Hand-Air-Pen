@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
+import { OfflineServiceWorker } from "@/components/layout/offline-service-worker";
 import "./globals.css";
 
 const manrope = localFont({
@@ -25,12 +26,13 @@ export const metadata: Metadata = {
   description: "A calm, collaborative space to sketch ideas, teach, and think together.",
   applicationName: "Likhio",
   icons: { icon: "/icon.svg" },
+  manifest: "/manifest.webmanifest",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" className={`${manrope.variable} ${hindSiliguri.variable}`}>
-      <body>{children}</body>
+      <body>{children}<OfflineServiceWorker /></body>
     </html>
   );
 }

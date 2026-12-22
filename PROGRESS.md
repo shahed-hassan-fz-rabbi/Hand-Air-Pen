@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-12-22 — Browser connectivity modes foundation
+
+- Added a production service worker that caches the guest workspace/board routes, offline fallback, and same-origin application assets; added an offline fallback page and web app manifest.
+- Added browser storage usage reporting and an explicit request for persistent storage. Local board write errors now point users to export/recovery steps.
+- Added Offline Whiteboard and Low Bandwidth mode controls. Offline mode pauses cloud sync while keeping the local IndexedDB board; low-bandwidth mode batches Yjs vector updates and queues the latest local snapshot for revision-checked reconnect sync.
+- Lint, TypeScript, and unit tests pass; the unit suite has 14 tests. The final optimized production build passed. A local production-browser smoke check confirmed the connectivity menu and storage panel render; browser offline/cold-reopen and reconnect integration behavior remain unverified.
+- Local Network Classroom and Online Live Classroom are explicitly unavailable. No local host, guest room, media path, or actual two-device LAN test exists; no claim of LAN/offline-classroom support is made.
+
 ## 2026-12-22 — Website UI refinement
 
 - Unified the browser design tokens, button states, focus treatment, typography, and panel styles across the landing page, workspace, account/auth screens, and whiteboard shell while retaining the official Likhio identity and Mist & Lagoon palette.

@@ -5,7 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   ArrowLeft, Check, Circle, Cloud, Copy, Download, Eraser, FileUp, Hand, Highlighter,
-  Layers2, LockKeyhole, Maximize, Minus, Moon, MousePointer2, Palette,
+  Layers2, LockKeyhole, Maximize, Minus, Moon, MousePointer2, Palette, Radio, Wifi,
   PenLine, Plus, Redo2, RectangleHorizontal, Save, Slash, StickyNote, Sun, Type,
   Undo2, UnlockKeyhole, UsersRound, X,
 } from "lucide-react";
@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import { parseBoardFile, serializeBoardFile, type BoardDocument, type BoardObject, type TextObject } from "@/lib/board-document";
 import { orderedItemIndices } from "@/lib/canvas-renderer";
 import { createTemplateDocument } from "@/lib/board-templates";
-import { createLocalBoard, getBoard, saveBoard } from "@/lib/board-store";
+import { createLocalBoard, getBoard, localSaveFailureMessage, saveBoard } from "@/lib/board-store";
 import { loadCloudBoard, saveCloudSnapshot } from "@/lib/supabase/boards";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { useBoardRealtime } from "@/components/board/use-board-realtime";
@@ -34,6 +34,14 @@ const TOOLBAR: { id: CanvasTool; label: string; shortcut?: string; icon: LucideI
   { id: "ellipse", label: "Ellipse", shortcut: "O", icon: Circle },
   { id: "line", label: "Line", shortcut: "L", icon: Slash },
 ];
+
+type ConnectivityMode = "offline" | "low-bandwidth";
+
+function preferredConnectivityMode(boardId: string, isCloud: boolean): ConnectivityMode {
+  if (!isCloud) return "offline";
+  try { return window.localStorage.getItem(`likhio-connectivity-${boardId}`) === "offline" ? "offline" : "low-bandwidth"; }
+  catch { return "low-bandwidth"; }
+}
 
 function subscribeBoardTheme(listener: () => void) {
   window.addEventListener("likhio-board-theme-change", listener);
@@ -75,8 +83,12 @@ export function BoardEditor() {
   const [sensitivity, setSensitivity] = useState<SensitivityPreset>("natural");
   const clipboard = useRef<BoardObject[]>([]);
   const cloudTarget = useRef<{ id: string; revision: number } | null>(null);
+  const pendingCloudDocument = useRef<BoardDocument | null>(null);
+  const cloudSyncRunning = useRef(false);
   const [isCloudBoard, setIsCloudBoard] = useState(false);
   const [cloudBoardId, setCloudBoardId] = useState<string | null>(null);
+  const [connectivityMode, setConnectivityMode] = useState<ConnectivityMode>("offline");
+  const [networkOnline, setNetworkOnline] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
@@ -95,6 +107,7 @@ export function BoardEditor() {
             await saveBoard(boardId, cloud.document, { cloudId: cloud.id, cloudRevision: cloud.revision });
             cloudTarget.current = { id: cloud.id, revision: cloud.revision };
             setCloudBoardId(cloud.id);
+            setConnectivityMode(preferredConnectivityMode(boardId, true));
             if (!cancelled) {
               setIsCloudBoard(true);
               setBoard(cloud.document);
@@ -111,6 +124,9 @@ export function BoardEditor() {
           cloudTarget.current = { id: record.cloudId, revision: record.cloudRevision };
           setCloudBoardId(record.cloudId);
           setIsCloudBoard(true);
+          setConnectivityMode(preferredConnectivityMode(boardId, true));
+        } else {
+          setConnectivityMode("offline");
         }
         if (!cancelled) {
           setBoard(record.document);
@@ -135,7 +151,67 @@ export function BoardEditor() {
     setBoard(next);
     setStatus("Live collaborator update received");
   }, []);
-  const realtime = useBoardRealtime({ boardId: cloudBoardId, enabled: isCloudBoard, document: board, onRemoteDocument: receiveCollaborativeDocument });
+  const flushCloudQueue = useCallback(async () => {
+    if (connectivityMode !== "low-bandwidth" || !navigator.onLine || cloudSyncRunning.current || !cloudTarget.current) return;
+    cloudSyncRunning.current = true;
+    try {
+      while (pendingCloudDocument.current && navigator.onLine && connectivityMode === "low-bandwidth") {
+        const snapshot = pendingCloudDocument.current;
+        pendingCloudDocument.current = null;
+        const target = cloudTarget.current;
+        if (!target) break;
+        try {
+          const revision = await saveCloudSnapshot(target.id, target.revision, snapshot);
+          target.revision = revision;
+          await saveBoard(boardId, snapshot, { cloudId: target.id, cloudRevision: revision });
+          if (boardRef.current === snapshot) setStatus("Saved on this device and synced with the cloud");
+        } catch (reason) {
+          const message = reason instanceof Error ? reason.message : "Cloud sync failed. Your device copy is safe.";
+          if (!message.includes("Another session saved a newer version")) pendingCloudDocument.current = boardRef.current ?? snapshot;
+          if (boardRef.current === snapshot || message.includes("Another session saved a newer version")) setStatus(message);
+          break;
+        }
+      }
+    } finally {
+      cloudSyncRunning.current = false;
+    }
+  }, [boardId, connectivityMode]);
+
+  useEffect(() => {
+    const updateNetworkState = () => {
+      const online = navigator.onLine;
+      setNetworkOnline(online);
+      if (online) void flushCloudQueue();
+    };
+    const updateCloudConnection = () => void flushCloudQueue();
+    updateNetworkState();
+    window.addEventListener("online", updateNetworkState);
+    window.addEventListener("offline", updateNetworkState);
+    window.addEventListener("likhio:cloud-reconnected", updateCloudConnection);
+    return () => {
+      window.removeEventListener("online", updateNetworkState);
+      window.removeEventListener("offline", updateNetworkState);
+      window.removeEventListener("likhio:cloud-reconnected", updateCloudConnection);
+    };
+  }, [flushCloudQueue]);
+
+  useEffect(() => {
+    if (connectivityMode === "offline") {
+      return;
+    }
+    if (isCloudBoard && boardRef.current) {
+      pendingCloudDocument.current = boardRef.current;
+      void flushCloudQueue();
+    }
+  }, [boardId, connectivityMode, flushCloudQueue, isCloudBoard]);
+
+  const realtime = useBoardRealtime({
+    boardId: cloudBoardId,
+    enabled: isCloudBoard && connectivityMode === "low-bandwidth",
+    lowBandwidth: connectivityMode === "low-bandwidth",
+    document: board,
+    onRemoteDocument: receiveCollaborativeDocument,
+  });
 
   useEffect(() => {
     if (!board || loading || boardId === "new") return;
@@ -143,25 +219,20 @@ export function BoardEditor() {
       void (async () => {
         const target = cloudTarget.current;
         await saveBoard(boardId, board, target ? { cloudId: target.id, cloudRevision: target.revision } : undefined);
-        if (target && navigator.onLine) {
-          try {
-            const revision = await saveCloudSnapshot(target.id, target.revision, board);
-            target.revision = revision;
-            await saveBoard(boardId, board, { cloudId: target.id, cloudRevision: revision });
-            if (boardRef.current === board) setStatus("Saved on this device and in the cloud");
-          } catch (reason) {
-            if (boardRef.current === board) setStatus(reason instanceof Error ? reason.message : "Cloud save failed. Your device copy is safe.");
-          }
+        if (target && connectivityMode === "low-bandwidth") {
+          pendingCloudDocument.current = board;
+          if (navigator.onLine) await flushCloudQueue();
+          else if (boardRef.current === board) setStatus("Offline · changes saved locally and queued for cloud sync");
         } else if (boardRef.current === board) {
-          setStatus(target ? "Saved on this device · cloud sync will resume online" : "Saved on this device");
+          setStatus("Offline Whiteboard Mode · saved on this device");
         }
-      })().catch((reason: unknown) => setStatus(reason instanceof Error ? reason.message : "Local save failed"));
-    }, 420);
+      })().catch((reason: unknown) => setStatus(localSaveFailureMessage(reason)));
+    }, connectivityMode === "low-bandwidth" ? 1200 : 420);
     return () => {
       window.clearTimeout(timer);
       void saveBoard(boardId, board).catch(() => undefined);
     };
-  }, [board, boardId, loading, isCloudBoard]);
+  }, [board, boardId, connectivityMode, flushCloudQueue, loading]);
 
   const selectedIndex = selectedIndices.length === 1 ? selectedIndices[0] : null;
   const selected = useMemo(() => selectedIndex === null ? null : board?.items[selectedIndex] ?? null, [board, selectedIndex]);
@@ -387,6 +458,16 @@ export function BoardEditor() {
     applyEdit({ ...boardRef.current, items });
   }
 
+  function chooseConnectivityMode(mode: ConnectivityMode) {
+    if (mode === "low-bandwidth" && !isCloudBoard) return;
+    setConnectivityMode(mode);
+    setStatus(mode === "offline"
+      ? isCloudBoard ? "Offline Whiteboard Mode · cloud sync paused" : "Offline Whiteboard Mode · saved on this device"
+      : "Low Bandwidth Mode · vector updates batched");
+    try { window.localStorage.setItem(`likhio-connectivity-${boardId}`, mode); } catch { /* The board remains locally saved even if this preference cannot persist. */ }
+    if (mode === "low-bandwidth" && boardRef.current) pendingCloudDocument.current = boardRef.current;
+  }
+
   async function togglePresentation() {
     if (!presentation) {
       setPresentation(true);
@@ -412,6 +493,20 @@ export function BoardEditor() {
         </div>
         <div className="board-header-actions flex shrink-0 items-center gap-1.5 max-[1024px]:w-full max-[1024px]:flex-wrap max-[1024px]:justify-center max-[1024px]:gap-1 max-[1024px]:overflow-visible sm:gap-2">
           <div className="flex shrink-0 items-center gap-0.5"><Button variant="ghost" size="icon" aria-label="Undo" title="Undo (Ctrl+Z)" onClick={undo}><Undo2 size={17} aria-hidden="true" /></Button><Button variant="ghost" size="icon" aria-label="Redo" title="Redo (Ctrl+Y)" onClick={redo}><Redo2 size={17} aria-hidden="true" /></Button></div>
+          <details className="relative">
+            <summary aria-label="Connectivity modes" title="Connectivity modes" className="flex h-10 list-none items-center gap-1.5 rounded-xl border border-[var(--line)] px-2.5 text-xs font-semibold text-[var(--primary)] transition-colors hover:bg-[var(--accent-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] sm:px-3"><Cloud size={15} aria-hidden="true" /><span className="hidden sm:inline">{connectivityMode === "offline" ? "Offline" : "Low bandwidth"}</span></summary>
+            <div className="panel-float absolute right-0 top-11 z-40 w-[min(370px,calc(100vw-24px))] rounded-2xl border border-[var(--line)] bg-white p-4 shadow-xl">
+              <div className="flex items-start justify-between gap-3"><div><h2 className="text-sm font-semibold text-[var(--primary-strong)]">Connectivity modes</h2><p className="mt-1 text-[11px] text-[var(--quiet-ink)]">Browser network: {networkOnline ? "available" : "offline"}</p></div><span className="rounded-full bg-[var(--accent-soft)] px-2 py-1 text-[10px] font-semibold text-[var(--primary)]">{connectivityMode === "offline" ? "Offline Whiteboard" : "Low Bandwidth"}</span></div>
+              <div className="mt-3 grid gap-2">
+                <button type="button" aria-pressed={connectivityMode === "offline"} onClick={() => chooseConnectivityMode("offline")} className={`rounded-xl border p-3 text-left transition-colors ${connectivityMode === "offline" ? "border-[var(--accent)] bg-[var(--accent-soft)]" : "border-[var(--line)] hover:bg-[var(--surface-soft)]"}`}><span className="flex items-center gap-2 text-xs font-semibold text-[var(--primary-strong)]"><Cloud size={14} aria-hidden="true" />Offline Whiteboard Mode</span><span className="mt-1 block text-[11px] leading-5 text-[var(--muted-ink)]">Edit and save in this browser. Cloud sync is paused for this board.</span></button>
+                <button type="button" aria-pressed={connectivityMode === "low-bandwidth"} disabled={!isCloudBoard} onClick={() => chooseConnectivityMode("low-bandwidth")} className={`rounded-xl border p-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${connectivityMode === "low-bandwidth" ? "border-[var(--accent)] bg-[var(--accent-soft)]" : "border-[var(--line)] hover:bg-[var(--surface-soft)]"}`}><span className="flex items-center gap-2 text-xs font-semibold text-[var(--primary-strong)]"><Wifi size={14} aria-hidden="true" />Low Bandwidth Mode</span><span className="mt-1 block text-[11px] leading-5 text-[var(--muted-ink)]">{isCloudBoard ? "Batch vector updates and queue the latest local snapshot while offline. No media is streamed." : "Available for signed-in cloud boards; guest boards already send no network updates."}</span></button>
+              </div>
+              <div className="mt-3 grid gap-2 border-t border-[var(--line)] pt-3">
+                <div className="rounded-xl bg-[var(--surface-soft)] p-3"><span className="flex items-center gap-2 text-xs font-semibold text-[var(--muted-ink)]"><Wifi size={14} aria-hidden="true" />Local Network Classroom <span className="ml-auto text-[10px] font-semibold text-amber-800">Unavailable</span></span><p className="mt-1 text-[11px] leading-5 text-[var(--quiet-ink)]">Needs a teacher-side host/signaling service and trusted HTTPS setup. Separate-device LAN testing is not done.</p></div>
+                <div className="rounded-xl bg-[var(--surface-soft)] p-3"><span className="flex items-center gap-2 text-xs font-semibold text-[var(--muted-ink)]"><Radio size={14} aria-hidden="true" />Online Live Classroom <span className="ml-auto text-[10px] font-semibold text-amber-800">Unavailable</span></span><p className="mt-1 text-[11px] leading-5 text-[var(--quiet-ink)]">Needs hosted room signaling, short-lived permissions, and a WebRTC media relay. No meeting is created here.</p></div>
+              </div>
+            </div>
+          </details>
           <AirWritingControl canvasRef={canvasRef} sensitivity={sensitivity} onSensitivityChange={setSensitivity} />
           <details className="relative">
             <summary aria-label="Board file actions" title="Board file actions" className="flex h-10 list-none items-center gap-1.5 rounded-xl border border-[var(--line)] px-2.5 text-xs font-semibold text-[var(--primary)] transition-colors hover:bg-[var(--accent-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] sm:px-3"><Download size={15} aria-hidden="true" /><span className="hidden sm:inline">Export</span></summary>

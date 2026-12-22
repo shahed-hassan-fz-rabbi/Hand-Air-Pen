@@ -1,5 +1,15 @@
 # Test report
 
+## Browser connectivity modes foundation — 2026-12-22
+
+- `cd web && npm run typecheck`: passed.
+- `cd web && npm test`: 14 tests passed across 3 files, including a Yjs update-batching test.
+- `cd web && npm run lint`: 0 errors; 7 warnings remain in existing board/canvas code.
+- `cd web && npm run build`: final optimized production build passed and generated the offline route and web manifest.
+- Opened the production workspace and an existing local board in the browser; the connectivity menu showed Offline Whiteboard and Low Bandwidth modes, plus Local Network and Online Live modes marked unavailable with their requirements. The workspace storage panel rendered.
+- The browser was online during this smoke check. Service-worker cold offline reload, offline export, storage-quota handling, and reconnect integration were not exercised. No physical LAN with another device, local-host session, media session, or hosted classroom was tested.
+- No Windows desktop files or installer were changed in this slice.
+
 ## Website UI refinement — 2026-12-22
 
 - `cd web && npm run typecheck`: passed.

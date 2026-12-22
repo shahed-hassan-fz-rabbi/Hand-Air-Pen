@@ -36,6 +36,18 @@ function transactionDone(transaction: IDBTransaction): Promise<void> {
   });
 }
 
+function announceLocalBoardChange() {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("likhio:local-board-change"));
+}
+
+export function localSaveFailureMessage(reason: unknown): string {
+  const name = typeof reason === "object" && reason !== null && "name" in reason ? String(reason.name) : "";
+  if (name === "QuotaExceededError" || name === "NS_ERROR_DOM_QUOTA_REACHED") {
+    return "Browser storage is full. Export a .likhio backup or remove unused boards, then try saving again.";
+  }
+  return "This change could not be saved to browser storage. Export a .likhio backup and try again.";
+}
+
 export async function listBoards(includeTrash = false): Promise<BoardRecord[]> {
   const db = await openDatabase();
   const transaction = db.transaction(STORE, "readonly");
@@ -83,6 +95,7 @@ export async function saveBoard(id: string, document: BoardDocument, cloudState?
     previousRequest.onerror = () => reject(previousRequest.error);
   });
   await transactionDone(transaction);
+  announceLocalBoardChange();
   return record!;
 }
 
@@ -103,6 +116,7 @@ async function updateBoard(id: string, update: (record: BoardRecord) => BoardRec
   const transaction = db.transaction(STORE, "readwrite");
   transaction.objectStore(STORE).put(update(existing));
   await transactionDone(transaction);
+  announceLocalBoardChange();
 }
 
 export function setBoardStarred(id: string, starred: boolean): Promise<void> {
@@ -122,4 +136,5 @@ export async function permanentlyDeleteBoard(id: string): Promise<void> {
   const transaction = db.transaction(STORE, "readwrite");
   transaction.objectStore(STORE).delete(id);
   await transactionDone(transaction);
+  announceLocalBoardChange();
 }

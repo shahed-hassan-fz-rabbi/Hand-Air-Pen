@@ -6,6 +6,9 @@ The browser product lives in this separate Next.js App Router package. The exist
 
 - A public Likhio homepage links to a functional local workspace and browser whiteboard.
 - Guest boards are stored in IndexedDB in the current browser. No account is required to create one.
+- In a production build, a service worker caches the guest workspace/board routes, same-origin app assets, and an offline fallback. The app reports origin storage usage and can request persistent browser storage; browser eviction and quota behavior still need offline acceptance testing.
+- Offline Whiteboard Mode keeps edits local and pauses cloud sync. Low Bandwidth Mode batches Yjs vector updates and queues a revision-checked cloud snapshot for reconnect; it does not adapt or stream audio/video.
+- Local Network Classroom and Online Live Classroom are unavailable. LAN use needs a teacher-side host and trusted secure-context setup; online classes need hosted signaling and media infrastructure. The current Yjs transport is not a classroom.
 - A local Supabase foundation is available for email/password auth, password recovery, personal workspace profiles, local-board import, cloud board listing, and optimistic snapshot autosave. IndexedDB remains an offline copy.
 - The canvas supports mouse/stylus ink, highlighter, eraser, sticky notes, text, shapes, single-object move, pan, cursor-anchored zoom, undo/redo, local auto-save, `.likhio` import/export, PNG export, and presentation mode.
 - Air Writing asks for camera permission only after the user starts it. MediaPipe Tasks Vision, WASM, and the hand model are served from this site and inference runs in a Web Worker on the local CPU. Camera frames are passed to that worker only; the web app has no frame upload endpoint.

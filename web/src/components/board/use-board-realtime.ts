@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { BoardDocument } from "@/lib/board-document";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { mergeRealtimeUpdates } from "@/lib/realtime-batching";
 import { applyBoardDocument, boardDocumentFromYDoc, Y } from "@/lib/yjs-board";
 
 type Connection = "offline" | "connecting" | "connected";
@@ -28,11 +29,13 @@ function decodeBase64(encoded: string): Uint8Array {
 export function useBoardRealtime({
   boardId,
   enabled,
+  lowBandwidth = false,
   document,
   onRemoteDocument,
 }: {
   boardId: string | null;
   enabled: boolean;
+  lowBandwidth?: boolean;
   document: BoardDocument | null;
   onRemoteDocument: (document: BoardDocument) => void;
 }) {
@@ -59,22 +62,46 @@ export function useBoardRealtime({
 
     let alive = true;
     let subscribed = false;
+    let sending = false;
+    let flushTimer: number | null = null;
+    let scheduleFlush: () => void = () => undefined;
+    const pendingUpdates: Uint8Array[] = [];
     const shared = new Y.Doc();
     sharedRef.current = shared;
     const normalized = applyBoardDocument(shared, documentRef.current, LOCAL_ORIGIN);
     if (JSON.stringify(normalized) !== JSON.stringify(documentRef.current)) onDocumentRef.current(normalized);
     const supabase = createSupabaseBrowserClient();
     let channel: ReturnType<typeof supabase.channel> | null = null;
-    const sendUpdate = (update: Uint8Array) => {
-      if (!channel) return;
-      if (update.byteLength > 700_000) {
+    const flushUpdates = () => {
+      if (flushTimer !== null) { window.clearTimeout(flushTimer); flushTimer = null; }
+      if (!channel || !subscribed || sending || pendingUpdates.length === 0) return;
+      const batch = mergeRealtimeUpdates(pendingUpdates.splice(0));
+      if (batch.byteLength > 700_000) {
         setNotice("A large update is saved locally and will sync with the next cloud snapshot.");
         return;
       }
-      const encoded = encodeBase64(update);
-      void channel.send({ type: "broadcast", event: "y-update", payload: { update: encoded } })
-        .then((result) => { if (result !== "ok") setNotice("Realtime is delayed; the cloud snapshot and offline copy remain available."); })
-        .catch(() => setNotice("Realtime is unavailable; the cloud snapshot and offline copy remain available."));
+      const activeChannel = channel;
+      sending = true;
+      void activeChannel.send({ type: "broadcast", event: "y-update", payload: { update: encodeBase64(batch) } })
+        .then((result) => {
+          sending = false;
+          if (result !== "ok") {
+            pendingUpdates.unshift(batch);
+            setNotice("Realtime is delayed; vector updates remain queued with a local copy.");
+            return;
+          }
+          if (pendingUpdates.length) scheduleFlush();
+        })
+        .catch(() => {
+          sending = false;
+          pendingUpdates.unshift(batch);
+          setNotice("Realtime is unavailable; vector updates remain queued with a local copy.");
+        });
+    };
+    scheduleFlush = () => {
+      if (!subscribed || pendingUpdates.length === 0) return;
+      if (!lowBandwidth) { flushUpdates(); return; }
+      if (flushTimer === null) flushTimer = window.setTimeout(flushUpdates, 650);
     };
     const handleUpdate = (update: Uint8Array, origin: unknown) => {
       if (origin === REMOTE_ORIGIN) {
@@ -82,8 +109,8 @@ export function useBoardRealtime({
         if (JSON.stringify(next) !== JSON.stringify(documentRef.current)) onDocumentRef.current(next);
         return;
       }
-      if (!subscribed || !channel) return;
-      sendUpdate(update);
+      pendingUpdates.push(update);
+      scheduleFlush();
     };
     shared.on("update", handleUpdate);
     setConnection("connecting");
@@ -114,7 +141,10 @@ export function useBoardRealtime({
           subscribed = true;
           setConnection("connected");
           await channel?.track({ user_id: data.user.id, name: String(data.user.user_metadata.full_name ?? data.user.email ?? "Likhio user"), online_at: new Date().toISOString() });
-          sendUpdate(Y.encodeStateAsUpdate(shared));
+          pendingUpdates.length = 0;
+          pendingUpdates.push(Y.encodeStateAsUpdate(shared));
+          flushUpdates();
+          window.dispatchEvent(new Event("likhio:cloud-reconnected"));
         } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
           subscribed = false;
           setConnection("offline");
@@ -128,12 +158,13 @@ export function useBoardRealtime({
     return () => {
       alive = false;
       subscribed = false;
+      if (flushTimer !== null) window.clearTimeout(flushTimer);
       shared.off("update", handleUpdate);
       if (channel) void supabase.removeChannel(channel);
       shared.destroy();
       if (sharedRef.current === shared) sharedRef.current = null;
     };
-  }, [boardId, ready]);
+  }, [boardId, lowBandwidth, ready]);
 
   useEffect(() => {
     const shared = sharedRef.current;

@@ -19,6 +19,18 @@ The web application is the primary product surface. The existing Windows desktop
 
 The package remains a local-first prototype with an in-progress local SaaS foundation. It is not yet a complete account-based SaaS, real-time collaboration product, or production deployment.
 
+## Connectivity modes — web priority
+
+- [x] Add production-only PWA service-worker registration, an offline fallback route, guest route/app asset caching, and browser storage usage/persistence controls.
+- [x] Add an Offline Whiteboard / Low Bandwidth mode selector; batch Yjs vector updates and queue revision-checked cloud snapshots for reconnect.
+- [ ] Verify a cold offline reload, local export, storage-quota behavior, and reconnect/conflict handling in a real browser.
+- [ ] Build a local teacher host, browser join/QR flow, local signaling, and local room sync. Do not mark LAN support complete until at least two devices join over Wi-Fi/hotspot without internet.
+- [ ] Build guest and online classroom sessions with server-authoritative roles, WebRTC signaling, and an appropriate TURN/SFU path for dependable media.
+- [ ] Validate secure-context certificate onboarding for local camera/microphone use; never claim HTTP private-LAN media is supported without target-browser tests.
+- [ ] Add media adaptation, audio-only controls, reconnect/backoff, and queued document reconciliation after bandwidth and network-loss tests.
+
+Boundary: offline editing/export and locally loaded Air Writing can execute in-browser. A LAN classroom needs a teacher-side local host. Cross-network online classes need hosted signaling/media services and server-side short-lived credentials. No paid/hosted service is configured.
+
 ## Brand and offline desktop foundation — prototype
 
 - [x] Preserve the supplied Likhio logo and Mist & Lagoon palette.
