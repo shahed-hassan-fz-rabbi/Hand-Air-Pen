@@ -21,9 +21,9 @@ Keep `NEXT_PUBLIC_*` values scoped to Preview until the staging deployment works
 
 1. Create/select a **staging-only** Supabase project. Note its project ref and region; do not use a production database.
 2. From **Connect** or **Settings → API Keys**, set the project URL and publishable key in the Vercel Preview environment using the exact variable names above.
-3. In **Authentication → URL Configuration**, set the Preview site URL and allow the exact callback routes the application uses: `/auth/callback`, `/auth/reset-password`, and `/invite/accept`. Vercel preview URLs can be wildcarded narrowly to the intended project pattern.
+3. In **Authentication → URL Configuration**, allow the exact Preview callback URL ending in `/auth/callback`. Likhio uses this callback for signup confirmation, Google OAuth, and password recovery, passing the final route in a `next` query. For local browser checks before Vercel exists, also allow `http://localhost:3000/auth/callback`; remove it before any production release if it is not needed. Set the Site URL to the HTTPS Preview origin once available. Avoid broad wildcard redirects.
 4. Review **Authentication → Providers → Google** only after the Vercel staging URL exists. Put the client ID/secret in Supabase’s provider form. In Google Cloud Console → **Google Auth Platform / Clients**, allow the callback URL shown by Supabase. These are provider dashboard fields, not current Likhio runtime environment variables.
-5. SMTP is configured in Supabase **Authentication → SMTP Settings**, not in the Likhio runtime environment. Keep email verification/recovery disabled for real recipients until an approved sender is configured.
+5. Email/password signup and email confirmation are enabled in the application. Hosted Supabase's default mail sender is restricted to organization team addresses and currently allows only 2 emails/hour per project on every plan; it is best-effort. For staging tests, use an authorized team address or configure an approved custom SMTP provider in Supabase **Authentication → Emails → SMTP Settings**. Do not disable email confirmation as a test workaround. A custom provider may have its own charges; this checklist does not authorize a purchase or upgrade.
 6. Review migrations before applying them. Link the CLI to the confirmed ref, inspect `supabase db push --dry-run`, then apply migrations with `supabase db push`. Never run `db reset` against hosted staging.
 7. Migrations create private `avatars`, `board-assets`, and `board-thumbnails` buckets with RLS policies. Verify **Storage → Policies** after migration, then test owner/editor/viewer access and cross-user denial with two separate accounts.
 
@@ -54,6 +54,8 @@ Keep `NEXT_PUBLIC_*` values scoped to Preview until the staging deployment works
 - [Supabase API keys](https://supabase.com/docs/guides/getting-started/api-keys)
 - [Supabase Auth redirect URLs](https://supabase.com/docs/guides/auth/redirect-urls)
 - [Supabase Google sign-in](https://supabase.com/docs/guides/auth/social-sign-in/auth-google)
+- [Supabase custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp)
+- [Supabase Auth rate limits](https://supabase.com/docs/guides/auth/rate-limits)
 - [LiveKit project API keys](https://docs.livekit.io/reference/api/projects/keys/)
 - [Vercel project settings](https://vercel.com/docs/project-configuration/project-settings)
 - [Vercel environment variables](https://vercel.com/docs/environment-variables)
