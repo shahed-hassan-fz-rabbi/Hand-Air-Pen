@@ -4,7 +4,7 @@
 
 | Status | Work |
 | --- | --- |
-| Completed | Added large screen-share stage, native browser capture options, presenter selection, local/remote track-end recovery, and independent microphone behavior. |
+| Completed | Added large screen-share stage, native browser capture options, presenter selection, track-ended recovery, and independent microphone behavior. Automated stop recovery uses a synthetic `ended` event; native picker-stop remains unverified. |
 | Completed | Added automatic local LiveKit quality handling: lower active camera on sustained poor/lost quality; restore after stable good/excellent quality; audio and reliable vector updates remain independent. Coalesce Yjs updates over 32 ms normally and 100 ms in low-bandwidth mode. |
 | Tested | TypeScript, ESLint, 18 unit tests, production build, and all 3 Playwright E2E tests passed against loopback LiveKit and isolated Edge contexts. Screen/video streams and camera/mic were simulated. |
 | In progress | Hosted staging is prepared but not configured. Exact service setup and variable checklist is in `STAGING_SETUP_CHECKLIST.md`. |
