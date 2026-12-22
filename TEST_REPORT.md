@@ -1,5 +1,16 @@
 # Test report
 
+## Real-world testing preparation and local screen sharing — 2026-12-22
+
+- `cd web && npm run typecheck`: passed.
+- `cd web && npm run lint`: passed with zero warnings or errors.
+- `cd web && npm test`: 17 unit tests passed across 4 files. The added classroom quality-policy cases verify Poor/Lost adaptation and the slower standard-quality recovery delay.
+- `cd web && npm run test:e2e` with the local loopback LiveKit development service: production build passed; all 3 Playwright E2E scenarios passed. The classroom E2E uses two isolated Edge contexts on one laptop, fake microphone/camera devices, and generated canvas display tracks. It verifies share-track playback, two simultaneous presenters, selection of a presenter, track-ended recovery, in-app stop, board/chat/permission flows, and simulated signaling reconnection/replay. This is simulated integration evidence only.
+- Captured desktop and 390×844 mobile-sized browser screenshots at `docs/screenshots/classroom/`. They show a generated test display stream, not a real screen share or Android device.
+- Implemented local LiveKit quality-signal adaptation with 1.2-second poor/lost entry and 5-second good/excellent recovery. No poor network was induced, so the timer-to-camera switch is covered by unit policy assertions but not a real network test.
+- Physical laptop/Android, different internet connections, real camera/microphone, actual MediaPipe plus meeting camera, native full/window/tab picker, system audio, and hosted staging remain **not run**. See `REAL_DEVICE_TEST_PLAN.md` and `STAGING_SETUP_CHECKLIST.md`.
+- No Windows desktop source, installer, hosted account, payment, or public deployment was touched.
+
 ## Offline browser and local LiveKit milestone — 2026-12-22
 
 - `npm run typecheck`: passed.

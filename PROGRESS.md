@@ -1,5 +1,19 @@
 # Progress
 
+## 2026-12-22 — Real-world testing preparation and hosted staging readiness
+
+| Status | Work |
+| --- | --- |
+| Completed | Added large screen-share stage, native browser capture options, presenter selection, local/remote track-end recovery, and independent microphone behavior. |
+| Completed | Added automatic local LiveKit quality handling: lower active camera on sustained poor/lost quality; restore after stable good/excellent quality; audio and reliable vector updates remain independent. |
+| Tested | TypeScript, ESLint, 17 unit tests, production build, and all 3 Playwright E2E tests passed against loopback LiveKit and isolated Edge contexts. Screen/video streams and camera/mic were simulated. |
+| In progress | Hosted staging is prepared but not configured. Exact service setup and variable checklist is in `STAGING_SETUP_CHECKLIST.md`. |
+| Remaining | Native full-screen/window/tab picker, system audio, real microphone/webcam, MediaPipe plus meeting camera, laptop-to-Android, separate networks, and physical reconnect checks. |
+| Blocked | Physical and hosted tests require the user’s staging projects, HTTPS deployment URL, and real laptop/Android access. No secrets were requested in chat. |
+| Production verified | None. There is no hosted URL, hosted auth/RLS check, or real-device result. |
+
+The local media test service is loopback-only; the generated browser display stream is not a physical screen share. See `REAL_DEVICE_TEST_PLAN.md` for the evidence matrix and `DEPLOYMENT_READINESS_REPORT.md` for the Vercel/LiveKit/Supabase boundary.
+
 ## 2026-12-22 — Offline verification, durable sync recovery, and local LiveKit classroom
 
 - Production Edge/Playwright cold-started the browser with the network offline after an app-shell install, deleted a synthetic v1 worker cache during upgrade, reopened a saved guest board, edited and exported it, and started local MediaPipe using cached model/WASM files plus a fake camera.

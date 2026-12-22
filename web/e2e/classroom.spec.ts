@@ -10,6 +10,42 @@ test("host and guest join a local LiveKit room, sync vector edits and chat, then
   const guest = await guestContext.newPage();
   let guestSignal: WebSocketRoute | undefined;
   try {
+    const installSyntheticDisplayCapture = async (page: typeof host) => page.addInitScript(() => {
+      const mediaDevices = navigator.mediaDevices;
+      Object.defineProperty(mediaDevices, "getDisplayMedia", {
+        configurable: true,
+        value: async () => {
+          const canvas = document.createElement("canvas");
+          canvas.width = 1280;
+          canvas.height = 720;
+          const context = canvas.getContext("2d");
+          if (context) {
+            const gradient = context.createLinearGradient(0, 0, 1280, 720);
+            gradient.addColorStop(0, "#173c45");
+            gradient.addColorStop(1, "#269c93");
+            context.fillStyle = gradient;
+            context.fillRect(0, 0, 1280, 720);
+          }
+          const stream = canvas.captureStream(15);
+          const paint = () => {
+            if (!context) return;
+            context.fillStyle = "white";
+            context.font = "bold 48px sans-serif";
+            context.fillText("Simulated shared screen", 64, 120);
+            context.fillStyle = "#f5b74d";
+            context.fillRect(64 + Math.floor(Date.now() / 80) % 900, 180, 36, 36);
+            const track = stream.getVideoTracks()[0] as CanvasCaptureMediaStreamTrack | undefined;
+            track?.requestFrame?.();
+          };
+          paint();
+          window.setInterval(paint, 100);
+          (window as Window & { __likhioSyntheticScreen?: MediaStream }).__likhioSyntheticScreen = stream;
+          return stream;
+        },
+      });
+    });
+    await installSyntheticDisplayCapture(host);
+    await installSyntheticDisplayCapture(guest);
     await hostContext.grantPermissions(["clipboard-read", "clipboard-write", "camera", "microphone"], { origin: baseURL });
     await host.goto(`${baseURL}/classroom/new`);
     await host.getByRole("textbox", { name: "Display name" }).fill("Teacher QA");
@@ -49,6 +85,32 @@ test("host and guest join a local LiveKit room, sync vector edits and chat, then
     await expect(host.getByRole("button", { name: "Turn off camera" })).toBeVisible();
     await expect.poll(() => guest.getByRole("complementary").locator("video").evaluate((element) => (element as HTMLVideoElement).readyState), { timeout: 15_000 }).toBeGreaterThan(1);
     await expect.poll(() => guest.getByRole("complementary").locator("audio").evaluateAll((elements) => elements.some((element) => Boolean((element as HTMLAudioElement).srcObject))), { timeout: 15_000 }).toBe(true);
+
+    // Synthetic display stream exercises LiveKit publication, remote playback,
+    // presenter switching, and the browser-ended track recovery path.
+    await host.getByRole("button", { name: "Share screen" }).click();
+    await expect(host.getByRole("button", { name: "Stop sharing screen" })).toBeVisible();
+    await expect(guest.locator('[aria-label="Screen shared by Teacher QA"]')).toBeVisible();
+    await expect.poll(() => guest.locator('[aria-label="Screen shared by Teacher QA"] video').evaluate((video) => (video as HTMLVideoElement).readyState), { timeout: 15_000 }).toBeGreaterThan(1);
+    await guest.getByRole("button", { name: "Share screen" }).click();
+    await expect(host.getByLabel("Choose screen presenter")).toBeVisible();
+    await host.getByLabel("Choose screen presenter").selectOption({ label: "Student QA" });
+    await expect(host.locator('[aria-label="Screen shared by Student QA"]')).toBeVisible();
+    await expect.poll(() => host.locator('[aria-label="Screen shared by Student QA"] video').evaluate((video) => (video as HTMLVideoElement).readyState), { timeout: 15_000 }).toBeGreaterThan(1);
+    await host.screenshot({ path: "test-results/e2e/classroom-screen-share-desktop.png" });
+    await guest.setViewportSize({ width: 390, height: 844 });
+    await guest.screenshot({ path: "test-results/e2e/classroom-screen-share-mobile-viewport.png" });
+    await guest.setViewportSize({ width: 1280, height: 720 });
+    await guest.evaluate(() => {
+      const track = (window as Window & { __likhioSyntheticScreen?: MediaStream }).__likhioSyntheticScreen?.getVideoTracks()[0];
+      track?.stop();
+      track?.dispatchEvent(new Event("ended")); // Playwright fakes getDisplayMedia; emulate browser picker ending capture.
+    });
+    await expect(guest.getByRole("button", { name: "Share screen" })).toBeVisible();
+    await expect(host.locator('[aria-label="Screen shared by Student QA"]')).toHaveCount(0);
+    await expect(host.locator('[aria-label="Screen shared by Teacher QA"]')).toBeVisible();
+    await host.getByRole("button", { name: "Stop sharing screen" }).click();
+    await expect(guest.locator('[aria-label="Screen shared by Teacher QA"]')).toHaveCount(0);
 
     const canvas = host.locator("canvas").first();
     const bounds = await canvas.boundingBox();

@@ -1,6 +1,6 @@
 # Likhio Web Completion Checklist
 
-Audit baseline: latest fetched `main` commit `bbbc4bf` on 2026-12-22. This checklist includes the current web changes. It is an implementation audit, not a launch claim. A feature is “Production verified” only after testing in the deployed environment with representative browsers/devices.
+Audit baseline: starting commit `06b2ead` on `main`, continued in this milestone. This checklist includes the current web changes. It is an implementation audit, not a launch claim. A feature is “Production verified” only after testing in the deployed environment with representative browsers/devices.
 
 ## Connectivity modes
 
@@ -8,8 +8,8 @@ Audit baseline: latest fetched `main` commit `bbbc4bf` on 2026-12-22. This check
 | --- | --- | --- | --- |
 | Offline Whiteboard | **Locally verified** | Browser | Production Playwright test reopens the guest app and a saved board after restarting Edge offline, edits and exports it, and initializes MediaPipe from locally cached model/WASM assets using a fake camera. Quota eviction and physical-camera recovery remain untested. |
 | Local Network Classroom | **Not verified** | Needs a teacher-side host reachable by student browsers | A local LiveKit container is loopback-only. There is no teacher LAN asset/signaling service, no real Wi-Fi/hotspot multi-device test, and no trusted LAN certificate flow. |
-| Online Live Classroom | **Locally verified** | Browser plus LiveKit server | Local two-context E2E covers host/guest, copied invite/QR, shared Yjs vector edits, drawing toggle, fake microphone/camera, chat, hand raise, removal, end-room, and signaling reconnect/state replay. It is not hosted/production verified; screen share, waiting room, and durable room state remain. |
-| Low Bandwidth | **In progress** | Browser plus local/cloud transports | Durable snapshot queue/conflict metadata is in IndexedDB. Classroom vector updates are chunked; mic remains independent from camera and the manual camera preset uses 180p/10 fps. Quality switching is not network-measured or automatic. |
+| Online Live Classroom | **Locally verified** | Browser plus local LiveKit server | E2E covers two-context host/guest, vector sync, fake mic/camera, chat, hand raise, host removal/end, reconnect/replay, generated screen tracks, remote playback, presenter selection, and stop/end recovery. Native picker options, hosted LiveKit, physical devices, waiting room, and durable room history remain. |
+| Low Bandwidth | **Partial** | Browser plus local/cloud transports | Durable snapshot queue/conflict metadata is in IndexedDB. Classroom vector updates are reliable Yjs packets; mic remains independent; LiveKit quality changes can switch active camera between 180p/10 fps and 180p/20 fps with enter/restore delays. No real packet-loss or physical-network benchmark has been run. |
 
 ### Hosting boundary
 
@@ -62,7 +62,7 @@ Audit baseline: latest fetched `main` commit `bbbc4bf` on 2026-12-22. This check
 | Cloud Yjs board updates and participant presence count | **Implemented** | Local Supabase Realtime code exists for signed-in cloud boards; it does not provide a full meeting. |
 | Presenter viewport, live cursors, chat, raised hands | **Partial** | Chat and hand raise work over LiveKit data; viewport follow, cursors, reactions, and presenter navigation are absent. |
 | Viewer/editor permissions and host-authoritative controls | **Partial** | Host controls the shipped guest client through host-relayed Yjs updates; tests cover the UI path. A compromised client can bypass client-side drawing controls; server-side authorization needs a persistent collaboration service. |
-| Audio/video/screen sharing and SFU | **Partial** | Local LiveKit E2E publishes fake microphone and camera and verifies remote camera/audio attachment. Screen share code exists but is not E2E-tested; hosted SFU/TURN is not configured. |
+| Audio/video/screen sharing and SFU | **Partial** | Local LiveKit E2E publishes fake microphone/camera and a generated display track, then checks remote video, presenter switching, and stop recovery. Mic is independent of shared system audio. Native full/window/tab picking and hosted SFU/TURN remain unverified. |
 | Reconnect and current-state replay | **Locally verified** | E2E closes one guest’s LiveKit signaling socket, verifies recovery and host Yjs state replay. This does not measure packet loss or an external network outage. Cloud snapshot retry/conflict state survives browser restart locally; hosted conflict sync is not tested. |
 | Local LAN room | **Not verified** | Loopback LiveKit only. Requires a teacher-side host, secure LAN context and actual different-device Wi-Fi/hotspot testing. |
 
@@ -87,9 +87,9 @@ Audit baseline: latest fetched `main` commit `bbbc4bf` on 2026-12-22. This check
 
 ## Current verified checks
 
-- Web: typecheck and lint pass; lint has no warnings/errors. Fifteen unit tests pass. Production E2E has a service-worker/offline guest flow and a local LiveKit host/guest flow; exact latest run is recorded in `TEST_REPORT.md`.
+- Web: typecheck and lint pass with zero warnings/errors; 17 unit tests and 3 production E2E tests pass. The local LiveKit test includes generated screen tracks and presenter switching; exact simulation limits are recorded in `TEST_REPORT.md`.
 - Local database: public schema lint passes and 38 pgTAP assertions pass.
-- No actual two-device LAN session, physical camera quality trial, screen-share E2E, hosted OAuth/email flow, hosted classroom, or staging/production workflow has been verified.
+- No actual two-device LAN session, physical camera quality trial, native screen-picker/system-audio run, hosted OAuth/email flow, hosted classroom, or staging/production workflow has been verified. See `REAL_DEVICE_TEST_PLAN.md` and `STAGING_SETUP_CHECKLIST.md`.
 
 ## Immediate implementation order
 

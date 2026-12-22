@@ -5,13 +5,14 @@ import Image from "next/image";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Camera, CameraOff, Check, ChevronLeft, Copy, Hand, Mic, MicOff, MonitorUp, PenLine, Send, Shield, UserRound, Users, Wifi, X } from "lucide-react";
 import QRCode from "qrcode";
-import { Participant, Room, RoomEvent, Track, VideoPresets } from "livekit-client";
+import { ConnectionQuality, Participant, Room, RoomEvent, Track, VideoPresets } from "livekit-client";
 import { AirWritingControl } from "@/components/board/air-writing-control";
 import { CanvasSurface, type CanvasTool, type WhiteboardHandle } from "@/components/board/canvas-surface";
 import { BrandLogo } from "@/components/layout/brand-logo";
 import { Button } from "@/components/ui/button";
 import { createBoardDocument, type BoardDocument } from "@/lib/board-document";
 import { createLocalBoard, saveBoard } from "@/lib/board-store";
+import { qualityTransitionDelay, shouldAdaptToLowBandwidth } from "@/lib/classroom/network-quality";
 import { applyBoardDocument, boardDocumentFromYDoc, Y } from "@/lib/yjs-board";
 
 type Role = "host" | "guest";
@@ -27,7 +28,7 @@ function ParticipantTile({ participant, isLocal, raised }: { participant: Partic
   const videoRef = useRef<HTMLVideoElement>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
   const cameraTrack = participant.getTrackPublication(Track.Source.ScreenShare)?.track ?? participant.getTrackPublication(Track.Source.Camera)?.track;
-  const microphoneTrack = participant.getTrackPublication(Track.Source.Microphone)?.track ?? participant.getTrackPublication(Track.Source.ScreenShareAudio)?.track;
+  const microphoneTrack = participant.getTrackPublication(Track.Source.Microphone)?.track;
   useEffect(() => {
     const videoElement = videoRef.current;
     if (!cameraTrack || !videoElement) return;
@@ -45,6 +46,32 @@ function ParticipantTile({ participant, isLocal, raised }: { participant: Partic
     {cameraTrack?.kind === Track.Kind.Video ? <video ref={videoRef} autoPlay playsInline muted={isLocal} className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center"><span className="grid h-12 w-12 place-items-center rounded-full bg-white text-lg font-semibold shadow-sm">{(participant.name || "?").slice(0, 1).toUpperCase()}</span></div>}
     <audio ref={audioRef} autoPlay />
     <div className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-black/60 to-transparent px-2 pb-2 pt-6 text-xs font-medium text-white"><span className="truncate">{participant.name || (isLocal ? "You" : "Participant")}{isLocal ? " · you" : ""}</span>{raised && <span aria-label="Raised hand" title="Raised hand">✋</span>}</div>
+  </div>;
+}
+
+function ScreenShareStage({ participant, isLocal }: { participant: Participant; isLocal: boolean }) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const audioRef = useRef<HTMLAudioElement>(null);
+  const videoTrack = participant.getTrackPublication(Track.Source.ScreenShare)?.track;
+  const audioTrack = participant.getTrackPublication(Track.Source.ScreenShareAudio)?.track;
+
+  useEffect(() => {
+    const element = videoRef.current;
+    if (!videoTrack || !element) return;
+    videoTrack.attach(element);
+    return () => { videoTrack.detach(element); };
+  }, [videoTrack]);
+  useEffect(() => {
+    const element = audioRef.current;
+    if (!audioTrack || isLocal || !element) return;
+    audioTrack.attach(element);
+    return () => { audioTrack.detach(element); };
+  }, [audioTrack, isLocal]);
+
+  return <div className="relative h-full w-full overflow-hidden rounded-2xl border border-white/15 bg-[#102b31] shadow-xl" aria-label={`Screen shared by ${participant.name || "participant"}`}>
+    {videoTrack?.kind === Track.Kind.Video ? <video ref={videoRef} autoPlay playsInline muted={isLocal} className="h-full w-full object-contain" /> : <div className="grid h-full place-items-center text-sm text-white/75">Waiting for shared screen…</div>}
+    <audio ref={audioRef} autoPlay />
+    <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-3 pb-3 pt-8 text-xs font-medium text-white">Sharing screen · {participant.name || "Participant"}{audioTrack && !isLocal ? " · shared audio" : ""}</div>
   </div>;
 }
 
@@ -86,6 +113,9 @@ export function ClassroomScreen({ roomFromUrl }: { roomFromUrl?: string }) {
   const [cameraOn, setCameraOn] = useState(false);
   const [screenOn, setScreenOn] = useState(false);
   const [lowBandwidth, setLowBandwidth] = useState(false);
+  const [manualLowBandwidth, setManualLowBandwidth] = useState(false);
+  const [connectionQuality, setConnectionQuality] = useState<ConnectionQuality>(ConnectionQuality.Unknown);
+  const [activePresenter, setActivePresenter] = useState("");
   const [qrData, setQrData] = useState("");
   const roomRef = useRef<Room | null>(null);
   const ydocRef = useRef<Y.Doc | null>(null);
@@ -96,9 +126,18 @@ export function ClassroomScreen({ roomFromUrl }: { roomFromUrl?: string }) {
   const canvasRef = useRef<WhiteboardHandle>(null);
   const chunkBuffer = useRef(new Map<number, { chunks: Uint8Array[]; count: number; size: number }>());
   const drawPermissionRef = useRef(false);
+  const lowBandwidthRef = useRef(false);
+  const manualLowBandwidthRef = useRef(false);
+  const cameraOnRef = useRef(false);
+  const connectionQualityRef = useRef(ConnectionQuality.Unknown);
+  const qualityTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const role = credentials?.role;
   const currentRoom = credentials?.room;
   const link = useMemo(() => currentRoom && typeof window !== "undefined" ? `${window.location.origin}/classroom/${currentRoom}` : "", [currentRoom]);
+  const screenPresenters = participants.filter((participant) => participant.getTrackPublication(Track.Source.ScreenShare)?.track?.kind === Track.Kind.Video);
+  const selectedPresenter = screenPresenters.find((participant) => participant.identity === activePresenter)
+    ?? screenPresenters.find((participant) => participant.identity === hostIdentityRef.current)
+    ?? screenPresenters[0];
 
   useEffect(() => {
     if (!link) return;
@@ -106,6 +145,7 @@ export function ClassroomScreen({ roomFromUrl }: { roomFromUrl?: string }) {
   }, [link]);
 
   useEffect(() => () => {
+    if (qualityTimerRef.current) clearTimeout(qualityTimerRef.current);
     roomRef.current?.disconnect();
     ydocRef.current?.destroy();
   }, []);
@@ -135,6 +175,32 @@ export function ClassroomScreen({ roomFromUrl }: { roomFromUrl?: string }) {
     mediaRoom.on(RoomEvent.ParticipantDisconnected, refreshParticipants);
     mediaRoom.on(RoomEvent.TrackSubscribed, refreshParticipants);
     mediaRoom.on(RoomEvent.TrackUnsubscribed, refreshParticipants);
+    mediaRoom.on(RoomEvent.LocalTrackPublished, (publication) => {
+      refreshParticipants();
+      if (publication.source === Track.Source.ScreenShare) {
+        setScreenOn(true);
+        publication.track?.mediaStreamTrack.addEventListener("ended", () => {
+          setScreenOn(false);
+          refreshParticipants();
+        }, { once: true });
+      }
+    });
+    mediaRoom.on(RoomEvent.LocalTrackUnpublished, (publication) => {
+      refreshParticipants();
+      if (publication.source === Track.Source.ScreenShare) {
+        setScreenOn(false);
+      }
+    });
+    mediaRoom.on(RoomEvent.ConnectionQualityChanged, (quality, participant) => {
+      if (participant.identity !== next.identity) return;
+      connectionQualityRef.current = quality;
+      setConnectionQuality(quality);
+      if (manualLowBandwidthRef.current || quality === ConnectionQuality.Unknown) return;
+      if (qualityTimerRef.current) clearTimeout(qualityTimerRef.current);
+      qualityTimerRef.current = setTimeout(() => {
+        void applyBandwidthMode(shouldAdaptToLowBandwidth(quality));
+      }, qualityTransitionDelay(quality));
+    });
     mediaRoom.on(RoomEvent.ActiveSpeakersChanged, refreshParticipants);
     mediaRoom.on(RoomEvent.Reconnecting, () => setStatus("Reconnecting…"));
     mediaRoom.on(RoomEvent.Reconnected, () => {
@@ -142,7 +208,13 @@ export function ClassroomScreen({ roomFromUrl }: { roomFromUrl?: string }) {
       refreshParticipants();
       void publishChunks(mediaRoom, Y.encodeStateAsUpdate(doc), next.role === "guest" && hostIdentityRef.current ? [hostIdentityRef.current] : undefined);
     });
-    mediaRoom.on(RoomEvent.Disconnected, () => { setStatus("Disconnected"); refreshParticipants(); });
+    mediaRoom.on(RoomEvent.Disconnected, () => {
+      if (qualityTimerRef.current) clearTimeout(qualityTimerRef.current);
+      setStatus("Disconnected");
+      setConnectionQuality(ConnectionQuality.Unknown);
+      connectionQualityRef.current = ConnectionQuality.Unknown;
+      refreshParticipants();
+    });
     mediaRoom.on(RoomEvent.DataReceived, (payload, participant, _kind, topic) => {
       if (topic === DATA_TOPIC) {
         if (payload.length < 8) return;
@@ -257,25 +329,39 @@ export function ClassroomScreen({ roomFromUrl }: { roomFromUrl?: string }) {
     const next = !cameraOn;
     try {
       await roomRef.current?.localParticipant.setCameraEnabled(next, { resolution: VideoPresets.h180.resolution, frameRate: lowBandwidth ? 10 : 20 });
+      cameraOnRef.current = next;
       setCameraOn(next);
     } catch { setError("Camera permission or device is unavailable."); }
   }
   async function changeScreen() {
-    try { await roomRef.current?.localParticipant.setScreenShareEnabled(!screenOn); setScreenOn(!screenOn); }
+    const next = !screenOn;
+    try {
+      await roomRef.current?.localParticipant.setScreenShareEnabled(next, next ? { audio: true, systemAudio: "include", surfaceSwitching: "include" } : undefined);
+      setScreenOn(next);
+    }
     catch { setError("Screen sharing was cancelled or is not supported by this browser."); }
   }
-  async function changeLowBandwidth() {
-    const next = !lowBandwidth;
-    if (cameraOn && roomRef.current) {
+  async function applyBandwidthMode(next: boolean) {
+    if (lowBandwidthRef.current === next) return;
+    const room = roomRef.current;
+    if (cameraOnRef.current && room) {
       try {
-        await roomRef.current.localParticipant.setCameraEnabled(false);
-        await roomRef.current.localParticipant.setCameraEnabled(true, { resolution: VideoPresets.h180.resolution, frameRate: next ? 10 : 20 });
+        await room.localParticipant.setCameraEnabled(false);
+        await room.localParticipant.setCameraEnabled(true, { resolution: VideoPresets.h180.resolution, frameRate: next ? 10 : 20 });
       } catch {
-        setError("The camera could not switch video quality. Its current stream is still active.");
+        setError("The camera could not switch video quality. Your microphone and classroom connection remain active.");
         return;
       }
     }
+    lowBandwidthRef.current = next;
     setLowBandwidth(next);
+  }
+  async function changeLowBandwidth() {
+    const next = !manualLowBandwidthRef.current;
+    manualLowBandwidthRef.current = next;
+    setManualLowBandwidth(next);
+    if (qualityTimerRef.current) clearTimeout(qualityTimerRef.current);
+    await applyBandwidthMode(next || shouldAdaptToLowBandwidth(connectionQualityRef.current));
   }
 
   async function sendControl(control: ClassroomControl, destinationIdentities?: string[]) {
@@ -358,14 +444,13 @@ export function ClassroomScreen({ roomFromUrl }: { roomFromUrl?: string }) {
 
   return <main className="flex h-dvh min-h-[480px] flex-col overflow-hidden bg-[#f3f8f7] text-[#173c45]">
     <header className="flex min-h-14 flex-wrap items-center justify-between gap-2 border-b border-[#d8e6e4] bg-white px-3 py-2 sm:px-5">
-      <div className="flex min-w-0 items-center gap-3"><Link href="/workspace" aria-label="Workspace" className="grid h-9 w-9 place-items-center rounded-lg hover:bg-[#edf6f4]"><ChevronLeft size={18}/></Link><BrandLogo compact/><span className="hidden rounded-full bg-[#eaf5f3] px-2.5 py-1 text-[11px] font-semibold text-[#245e68] sm:inline">Live classroom</span><span className="hidden text-xs text-[#74898c] md:inline">{status} · {participants.length} here</span></div>
+      <div className="flex min-w-0 items-center gap-3"><Link href="/workspace" aria-label="Workspace" className="grid h-9 w-9 place-items-center rounded-lg hover:bg-[#edf6f4]"><ChevronLeft size={18}/></Link><BrandLogo compact/><span className="hidden rounded-full bg-[#eaf5f3] px-2.5 py-1 text-[11px] font-semibold text-[#245e68] sm:inline">Live classroom</span><span className="hidden text-xs text-[#74898c] md:inline">{status} · {participants.length} here{connectionQuality !== ConnectionQuality.Unknown ? ` · network ${connectionQuality}` : ""}</span></div>
       <div className="flex items-center gap-2">
         {role === "host" && <Button variant="secondary" size="small" onClick={copyLink}><Copy size={14}/>Copy invite</Button>}
         <Button variant="danger" size="small" onClick={() => void leaveMeeting(role === "host")}>{role === "host" ? "End for everyone" : "Leave"}</Button>
       </div>
     </header>
     {error && <div role="alert" className="flex items-center justify-between gap-3 border-b border-rose-200 bg-rose-50 px-4 py-2 text-xs text-rose-800"><span>{error}</span><button aria-label="Dismiss error" onClick={() => setError("")}><X size={14}/></button></div>}
-    {role === "host" && qrData && <div className="pointer-events-none absolute right-3 top-16 z-30 hidden w-40 rounded-2xl border border-[#d8e6e4] bg-white p-2 shadow-xl lg:block"><Image src={qrData} alt="QR code for joining this live classroom" width={144} height={144} unoptimized className="w-full rounded-lg"/><p className="pb-1 text-center text-[10px] font-medium text-[#667d80]">Scan to join</p></div>}
     <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_280px]">
       <section className="relative min-h-[280px] overflow-hidden border-b border-[#d8e6e4] bg-white lg:min-h-0 lg:border-b-0 lg:border-r" aria-label="Shared classroom whiteboard">
         <div className="absolute left-3 top-3 z-10 flex max-w-[calc(100%-24px)] flex-wrap items-center gap-1 rounded-2xl border border-[#d8e6e4] bg-white/95 p-1 shadow-sm">
@@ -375,6 +460,11 @@ export function ClassroomScreen({ roomFromUrl }: { roomFromUrl?: string }) {
           <AirWritingControl canvasRef={canvasRef} sensitivity="natural" onSensitivityChange={() => undefined}/>
         </div>
         <CanvasSurface ref={canvasRef} document={board} tool={canDraw ? tool : "hand"} color="#173c45" strokeWidth={4} selectedIndices={selected} onSelect={setSelected} onDocumentChange={updateBoard} onTextRequest={() => undefined} onZoomChange={() => undefined} onContextRequest={() => undefined} sensitivity="natural"/>
+        {selectedPresenter && <div className="absolute inset-x-3 top-14 z-10 mx-auto h-[min(40vh,360px)] max-w-4xl sm:inset-x-6 sm:top-16">
+          {screenPresenters.length > 1 && <label className="absolute right-2 top-2 z-10 rounded-lg bg-black/60 p-1.5 text-[10px] font-medium text-white">Presenter <select aria-label="Choose screen presenter" value={selectedPresenter.identity} onChange={(event) => setActivePresenter(event.target.value)} className="ml-1 max-w-32 bg-transparent text-white outline-none">{screenPresenters.map((presenter) => <option key={presenter.identity} value={presenter.identity} className="text-[#173c45]">{presenter.name || "Participant"}</option>)}</select></label>}
+          <ScreenShareStage participant={selectedPresenter} isLocal={selectedPresenter.identity === credentials.identity}/>
+        </div>}
+        {lowBandwidth && <div role="status" className="pointer-events-none absolute bottom-16 left-1/2 z-10 max-w-[calc(100%-24px)] -translate-x-1/2 rounded-full bg-[#173c45]/90 px-3 py-1.5 text-center text-[11px] font-medium text-white shadow">Low bandwidth · microphone and board updates prioritized · camera at 180p / 10 fps{manualLowBandwidth ? "" : " · automatic"}</div>}
         {!boardSynced && <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center"><span className="rounded-full bg-[#173c45]/90 px-3 py-1.5 text-xs font-medium text-white">Connecting to the presenter’s board…</span></div>}
         <div className="absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1 rounded-2xl border border-[#d8e6e4] bg-white p-1.5 shadow-lg sm:bottom-5 sm:gap-2 sm:p-2">
           <Button variant={micOn ? "accent" : "secondary"} size="icon" aria-label={micOn ? "Mute microphone" : "Turn on microphone"} title={micOn ? "Mute microphone" : "Turn on microphone"} onClick={() => void changeMicrophone()}>{micOn ? <Mic size={17}/> : <MicOff size={17}/>}</Button>
@@ -386,6 +476,7 @@ export function ClassroomScreen({ roomFromUrl }: { roomFromUrl?: string }) {
       </section>
       <aside className="flex min-h-0 flex-col bg-[#fbfdfc]">
         <div className="flex items-center justify-between border-b border-[#d8e6e4] px-4 py-3"><h2 className="flex items-center gap-2 text-sm font-semibold"><Users size={16}/>Participants <span className="text-xs font-normal text-[#73898c]">{participants.length}</span></h2>{role === "host" && <button className="text-[11px] font-semibold text-[#245e68]" aria-pressed={allCanDraw} onClick={() => void toggleDrawing()}>{allCanDraw ? "Drawing on" : "Drawing off"}</button>}</div>
+        {role === "host" && qrData && <div className="flex items-center gap-3 border-b border-[#d8e6e4] bg-white px-3 py-2"><Image src={qrData} alt="QR code for joining this live classroom" width={64} height={64} unoptimized className="h-16 w-16 rounded-md border border-[#d8e6e4]"/><div><p className="text-xs font-semibold">Invite a student</p><p className="mt-0.5 text-[10px] text-[#73898c]">Scan to join this class</p></div></div>}
         <div className="grid max-h-[32vh] grid-cols-2 gap-2 overflow-y-auto p-3 lg:max-h-[36vh]">{participants.map((participant) => <div key={participant.identity} className="relative"><ParticipantTile participant={participant} isLocal={participant.identity === credentials.identity} raised={raisedHands.has(participant.identity)}/>{role === "host" && participant.identity !== credentials.identity && <button onClick={() => void removeParticipant(participant.identity)} title={`Remove ${participant.name || "participant"}`} aria-label={`Remove ${participant.name || "participant"}`} className="absolute right-1 top-1 grid h-7 w-7 place-items-center rounded-lg bg-white/90 text-rose-700"><X size={14}/></button>}</div>)}</div>
         <div className="flex min-h-0 flex-1 flex-col border-t border-[#d8e6e4]"><h2 className="px-4 py-3 text-sm font-semibold">Class chat</h2><div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-3 pb-2">{messages.map((message, index) => <article key={`${message.identity}-${message.sentAt}-${index}`} className="rounded-xl bg-white p-2.5"><p className="text-[10px] font-semibold text-[#269c93]">{message.name}</p><p className="mt-1 break-words text-xs leading-5">{message.text}</p></article>)}{messages.length === 0 && <p className="px-1 text-xs leading-5 text-[#73898c]">Messages are visible to everyone in this room.</p>}</div><form onSubmit={(event) => void sendChat(event)} className="flex gap-2 border-t border-[#d8e6e4] p-3"><label className="sr-only" htmlFor="classroom-chat">Message to the class</label><input id="classroom-chat" maxLength={500} value={chatText} onChange={(event) => setChatText(event.target.value)} placeholder="Message the class" className="min-w-0 flex-1 rounded-xl border border-[#d8e6e4] bg-white px-3 text-xs outline-none focus:border-[#269c93]"/><Button type="submit" size="icon" variant="primary" aria-label="Send message"><Send size={15}/></Button></form></div>
         <div className="flex items-center justify-between border-t border-[#d8e6e4] px-4 py-2 text-[10px] text-[#73898c]"><span>{role === "host" ? "You are hosting" : canDraw ? "Presenter allows drawing" : "Waiting for drawing permission"}</span><Link href={boardId ? `/board/${boardId}` : "/workspace"} className="font-semibold text-[#245e68]">Saved board <Check size={12} className="inline"/></Link></div>
