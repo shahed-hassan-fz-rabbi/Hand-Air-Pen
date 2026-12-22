@@ -87,7 +87,7 @@ Audit baseline: starting commit `06b2ead` on `main`, continued in this milestone
 
 ## Current verified checks
 
-- Web: typecheck and lint pass with zero warnings/errors; 17 unit tests and 3 production E2E tests pass. The local LiveKit test includes generated screen tracks and presenter switching; exact simulation limits are recorded in `TEST_REPORT.md`.
+- Web: typecheck and lint pass with zero warnings/errors; 18 unit tests and 3 production E2E tests pass. The local LiveKit test includes generated screen tracks and presenter switching; exact simulation limits are recorded in `TEST_REPORT.md`.
 - Local database: public schema lint passes and 38 pgTAP assertions pass.
 - No actual two-device LAN session, physical camera quality trial, native screen-picker/system-audio run, hosted OAuth/email flow, hosted classroom, or staging/production workflow has been verified. See `REAL_DEVICE_TEST_PLAN.md` and `STAGING_SETUP_CHECKLIST.md`.
 

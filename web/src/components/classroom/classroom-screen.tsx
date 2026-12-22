@@ -13,6 +13,8 @@ import { Button } from "@/components/ui/button";
 import { createBoardDocument, type BoardDocument } from "@/lib/board-document";
 import { createLocalBoard, saveBoard } from "@/lib/board-store";
 import { qualityTransitionDelay, shouldAdaptToLowBandwidth } from "@/lib/classroom/network-quality";
+import { classroomUpdateBatchDelay } from "@/lib/classroom/update-batching";
+import { mergeRealtimeUpdates } from "@/lib/realtime-batching";
 import { applyBoardDocument, boardDocumentFromYDoc, Y } from "@/lib/yjs-board";
 
 type Role = "host" | "guest";
@@ -125,6 +127,8 @@ export function ClassroomScreen({ roomFromUrl }: { roomFromUrl?: string }) {
   const boardLocalId = useRef<string | null>(null);
   const canvasRef = useRef<WhiteboardHandle>(null);
   const chunkBuffer = useRef(new Map<number, { chunks: Uint8Array[]; count: number; size: number }>());
+  const pendingClassroomUpdates = useRef<Uint8Array[]>([]);
+  const classroomUpdateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const drawPermissionRef = useRef(false);
   const lowBandwidthRef = useRef(false);
   const manualLowBandwidthRef = useRef(false);
@@ -146,9 +150,24 @@ export function ClassroomScreen({ roomFromUrl }: { roomFromUrl?: string }) {
 
   useEffect(() => () => {
     if (qualityTimerRef.current) clearTimeout(qualityTimerRef.current);
+    if (classroomUpdateTimerRef.current) clearTimeout(classroomUpdateTimerRef.current);
     roomRef.current?.disconnect();
     ydocRef.current?.destroy();
   }, []);
+
+  function queueClassroomUpdate(room: Room, update: Uint8Array, destinationIdentities?: string[]) {
+    pendingClassroomUpdates.current.push(update);
+    if (classroomUpdateTimerRef.current) return;
+    classroomUpdateTimerRef.current = setTimeout(() => {
+      classroomUpdateTimerRef.current = null;
+      if (roomRef.current !== room) {
+        pendingClassroomUpdates.current = [];
+        return;
+      }
+      const batch = mergeRealtimeUpdates(pendingClassroomUpdates.current.splice(0));
+      void publishChunks(room, batch, destinationIdentities).catch(() => setStatus("Drawing is saved locally; classroom sync is retrying."));
+    }, classroomUpdateBatchDelay(lowBandwidthRef.current));
+  }
 
   async function connect(next: Credentials) {
     const localDocument = next.role === "host" ? createBoardDocument("Live classroom board") : createBoardDocument("Live classroom board");
@@ -278,7 +297,7 @@ export function ClassroomScreen({ roomFromUrl }: { roomFromUrl?: string }) {
       const active = roomRef.current;
       if (active && (next.role === "host" || hostIdentityRef.current)) {
         const destinations = next.role === "guest" && hostIdentityRef.current ? [hostIdentityRef.current] : undefined;
-        void publishChunks(active, update, destinations).catch(() => setStatus("Drawing is saved locally; classroom sync is retrying."));
+        queueClassroomUpdate(active, update, destinations);
       }
       const snapshot = boardDocumentFromYDoc(doc);
       setBoard(snapshot);
@@ -406,6 +425,9 @@ export function ClassroomScreen({ roomFromUrl }: { roomFromUrl?: string }) {
     }
     await roomRef.current?.disconnect();
     roomRef.current = null;
+    if (classroomUpdateTimerRef.current) clearTimeout(classroomUpdateTimerRef.current);
+    classroomUpdateTimerRef.current = null;
+    pendingClassroomUpdates.current = [];
     ydocRef.current?.destroy();
     ydocRef.current = null;
     setCredentials(null);

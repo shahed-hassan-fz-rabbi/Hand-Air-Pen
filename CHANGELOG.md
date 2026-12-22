@@ -6,6 +6,7 @@
 - Request browser-supported screen audio and tab surface switching while leaving microphone permission and transmission as a separate user-controlled setting.
 - Synchronize screen-share UI with LiveKit publication/end events so browser-native stop and in-app stop recover the stage and button state.
 - Adapt active camera capture from LiveKit local connection quality with a 1.2-second low-quality entry delay and 5-second recovery delay; leave microphone and reliable Yjs vector traffic independent.
+- Coalesce classroom Yjs updates over 32 ms normally and 100 ms in Low Bandwidth mode before sending reliable room packets.
 - Add local Playwright coverage for synthetic screen publication/playback, presenter switching, browser-ended track recovery, and stop; capture desktop and simulated mobile viewport evidence.
 - Add `REAL_DEVICE_TEST_PLAN.md` and `STAGING_SETUP_CHECKLIST.md`; document Vercel, Supabase, LiveKit boundaries, exact runtime environment variables, and the missing durable Yjs provider. No hosted services or physical-device claims were made.
 

@@ -6,7 +6,7 @@ Audit date: 2026-12-22. This is a readiness report, not a deployment approval. N
 
 | Area | Status | Evidence / blocker |
 | --- | --- | --- |
-| Next.js web build | Locally verified | Production build, typecheck, zero-warning lint, 17 unit tests, and 3 production E2E tests pass. |
+| Next.js web build | Locally verified | Production build, typecheck, zero-warning lint, 18 unit tests, and 3 production E2E tests pass. |
 | Offline guest workspace | Locally verified | Edge cold-restart/offline E2E reopens, edits, and exports an IndexedDB board; service-worker app/model/WASM cache and version cleanup are exercised. Quota/eviction is not tested. |
 | Supabase schema and RLS | Local tests pass | Four migrations and 38 pgTAP assertions pass locally. No hosted project, two-account hosted browser check, email, Google OAuth, or hosted storage policy has been verified. |
 | Classroom signaling/media | Local only | LiveKit server v1.14.1 runs in loopback Docker. Automated Edge contexts verify guest room, Yjs vector sync, fake mic/camera, chat, hand raise, removal/end, signal reconnect/replay, generated screen playback, presenter switching, and stop/recovery. Native picker choices, system audio, internet paths, external TURN and production load remain. |

@@ -5,8 +5,8 @@
 | Status | Work |
 | --- | --- |
 | Completed | Added large screen-share stage, native browser capture options, presenter selection, local/remote track-end recovery, and independent microphone behavior. |
-| Completed | Added automatic local LiveKit quality handling: lower active camera on sustained poor/lost quality; restore after stable good/excellent quality; audio and reliable vector updates remain independent. |
-| Tested | TypeScript, ESLint, 17 unit tests, production build, and all 3 Playwright E2E tests passed against loopback LiveKit and isolated Edge contexts. Screen/video streams and camera/mic were simulated. |
+| Completed | Added automatic local LiveKit quality handling: lower active camera on sustained poor/lost quality; restore after stable good/excellent quality; audio and reliable vector updates remain independent. Coalesce Yjs updates over 32 ms normally and 100 ms in low-bandwidth mode. |
+| Tested | TypeScript, ESLint, 18 unit tests, production build, and all 3 Playwright E2E tests passed against loopback LiveKit and isolated Edge contexts. Screen/video streams and camera/mic were simulated. |
 | In progress | Hosted staging is prepared but not configured. Exact service setup and variable checklist is in `STAGING_SETUP_CHECKLIST.md`. |
 | Remaining | Native full-screen/window/tab picker, system audio, real microphone/webcam, MediaPipe plus meeting camera, laptop-to-Android, separate networks, and physical reconnect checks. |
 | Blocked | Physical and hosted tests require the user’s staging projects, HTTPS deployment URL, and real laptop/Android access. No secrets were requested in chat. |
