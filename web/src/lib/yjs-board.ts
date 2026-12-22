@@ -110,4 +110,24 @@ export function applyBoardDocument(doc: Y.Doc, input: BoardDocument, origin?: un
   return normalized;
 }
 
+/** Merge two offline snapshots against one known common base, preserving Yjs object identities. */
+export function mergeBoardDocuments(base: BoardDocument, local: BoardDocument, remote: BoardDocument): BoardDocument {
+  const baseDoc = new Y.Doc();
+  applyBoardDocument(baseDoc, base);
+  const baseUpdate = Y.encodeStateAsUpdate(baseDoc);
+  const baseStateVector = Y.encodeStateVector(baseDoc);
+  const localDoc = new Y.Doc();
+  const remoteDoc = new Y.Doc();
+  Y.applyUpdate(localDoc, baseUpdate);
+  Y.applyUpdate(remoteDoc, baseUpdate);
+  applyBoardDocument(localDoc, local);
+  applyBoardDocument(remoteDoc, remote);
+
+  const mergedDoc = new Y.Doc();
+  Y.applyUpdate(mergedDoc, baseUpdate);
+  Y.applyUpdate(mergedDoc, Y.encodeStateAsUpdate(localDoc, baseStateVector));
+  Y.applyUpdate(mergedDoc, Y.encodeStateAsUpdate(remoteDoc, baseStateVector));
+  return boardDocumentFromYDoc(mergedDoc);
+}
+
 export { Y };

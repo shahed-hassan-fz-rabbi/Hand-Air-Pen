@@ -1,5 +1,15 @@
 # Progress
 
+## 2026-12-22 — Offline verification, durable sync recovery, and local LiveKit classroom
+
+- Production Edge/Playwright cold-started the browser with the network offline after an app-shell install, deleted a synthetic v1 worker cache during upgrade, reopened a saved guest board, edited and exported it, and started local MediaPipe using cached model/WASM files plus a fake camera.
+- Added IndexedDB-persisted cloud sync intent, common-base snapshot and local/remote conflict snapshots. A revision conflict pauses retries and gives explicit merge, keep-device, and use-cloud actions; Yjs merge tests preserve independent concurrent object additions.
+- Added LiveKit room create/join/manage server routes with short-lived role tokens, host verification, a per-process abuse guard, local Docker development service, browser QR/invite, shared Yjs vector canvas, host-controlled drawing relay, chat, hand raise, mic/camera/screen controls, participant removal, meeting end, and reconnection state replay.
+- Production E2E with two isolated Edge contexts on one laptop passed: room creation/join, copied link/QR, board sync in both directions, drawing permission UI, fake mic/camera and remote track attachment, chat, hand raise, participant removal, meeting teardown, and automatic reconnect/Yjs replay after closing the guest signaling socket. This is not a physical-device, LAN, hosted-service, screen-share, or external network-loss result.
+- `npm run typecheck`, `npm run lint` (zero warnings/errors), `npm test` (15 unit tests), production build and Playwright (3 E2E tests) pass. Local Supabase schema lint passes; all 38 pgTAP checks pass. `npm audit --audit-level=low` reports zero vulnerabilities.
+- The historical browser count changed from 13 to 14 when the Yjs batching test was added; the current 15th unit test covers cloud-conflict snapshot merge. E2E tests are counted separately.
+- Hosted Supabase, Google OAuth, mail delivery, Vercel, public LiveKit, persistent collaboration storage, actual two-device LAN, secure LAN media, physical camera, quota exhaustion, and screen-share/network-loss verification remain outstanding. No public deployment or Windows app change was made.
+
 ## 2026-12-22 — Browser connectivity modes foundation
 
 - Added a production service worker that caches the guest workspace/board routes, offline fallback, and same-origin application assets; added an offline fallback page and web app manifest.

@@ -1,5 +1,17 @@
 # Test report
 
+## Offline browser and local LiveKit milestone — 2026-12-22
+
+- `npm run typecheck`: passed.
+- `npm run lint`: passed with zero warnings or errors. This resolves the seven prior board/canvas warnings and adds no suppressions.
+- `npm test`: 15 unit tests passed across 3 files. Test count history: 13 before the realtime-batching spec, 14 after that test, 15 after the durable Yjs conflict-merge test.
+- `npm run build`: passed as part of `npm run test:e2e`.
+- `npm run test:e2e`: 3 passed in a production Next.js build. The LiveKit case ran with a local Docker LiveKit development server and two isolated Edge contexts on the same laptop. It covered host room creation, copied invite/QR route, guest display-name join, shared vector edits in both directions, host drawing toggle, fake microphone and camera with remote track attachment, chat, hand raise, host removal, end-for-everyone, and automatic reconnect plus Yjs replay after closing the guest signaling socket.
+- Offline E2E verified production service-worker install and v1 cache cleanup, cached guest/app/model/WASM assets, browser-profile restart with network offline, saved guest board reopen/edit/export, and offline Air Writing worker initialization with fake camera input. These are browser-simulated camera and connectivity checks, not a physical webcam or two-device LAN result.
+- `npm run db:lint`: no public-schema errors. `npm run db:test`: all 38 local pgTAP assertions passed. `npm audit --audit-level=low`: zero vulnerabilities.
+- Not tested: hosted Supabase/auth/OAuth, two-account RLS workflows, screen-share capture/remote playback, physical camera quality, Wi-Fi/hotspot LAN, network-loss reconnection, storage quota eviction, cloud conflict against two hosted accounts, or production credentials/deployment.
+- The local LiveKit service is loopback-only and uses development credentials. No hosted service was purchased or deployed. No Windows app or installer files were modified.
+
 ## Browser connectivity modes foundation — 2026-12-22
 
 - `cd web && npm run typecheck`: passed.

@@ -41,13 +41,14 @@ export function AirWritingControl({ canvasRef, sensitivity, onSensitivityChange 
   }
 
   useEffect(() => {
+    const canvas = canvasRef.current;
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
       if (timerRef.current !== null) window.clearInterval(timerRef.current);
       workerRef.current?.terminate();
       streamRef.current?.getTracks().forEach((track) => track.stop());
-      canvasRef.current?.acceptAirSample(null);
+      canvas?.acceptAirSample(null);
     };
   }, [canvasRef]);
 

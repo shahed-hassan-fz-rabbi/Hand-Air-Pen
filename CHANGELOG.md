@@ -2,6 +2,13 @@
 
 # Unreleased — Professional refinement
 
+- Verify production PWA cache installation, migration cleanup, offline guest cold reopening, local board edit/export, and offline MediaPipe model/WASM startup with Playwright fake media.
+- Persist pending cloud sync state and common/local/remote snapshots in IndexedDB; add explicit Yjs merge, keep-device, and use-cloud conflict recovery choices.
+- Add LiveKit guest classroom APIs and browser route for short-lived host/guest access, copied invite/QR, Yjs vector board sync, host drawing controls, chat, hand raise, mic/camera/screen controls, participant removal and meeting end.
+- Add a loopback-only Docker LiveKit development setup and local classroom E2E coverage for signaling reconnect and Yjs replay. Hosted services, LAN hosting, physical camera behavior and screen-share playback remain unverified.
+- Resolve all seven existing ESLint warnings. Add Playwright to the web package; 15 unit tests and 3 production E2E scenarios pass with local LiveKit development configuration.
+- Add `DEPLOYMENT_READINESS_REPORT.md` and update the feature matrix, web completion checklist, roadmap, progress log and test report with measured status and external setup requirements.
+
 - Add shared marketing navigation and dedicated Features, Solutions, Education, Templates, Pricing, Download, About, Contact, and Help Center pages. Mark paid plans, public installer downloads, and customer support as unavailable until their services are configured.
 - Add team workspace management with atomic creation, manager-only renaming, accepted-member counts, and local RLS tests. Managers can create/revoke email-locked, seven-day invite links for editor/commenter/viewer roles; automatic email delivery remains unavailable.
 - Add checked team member role management. Owners control admin grants; admins can manage editor/commenter/viewer roles. Revoke direct writes that could change workspace ownership, escalate workspace memberships, or bypass invitation token creation.

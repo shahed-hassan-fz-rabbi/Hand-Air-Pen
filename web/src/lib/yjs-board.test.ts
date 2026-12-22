@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createBoardDocument } from "@/lib/board-document";
-import { applyBoardDocument, boardDocumentFromYDoc, Y } from "@/lib/yjs-board";
+import { applyBoardDocument, boardDocumentFromYDoc, mergeBoardDocuments, Y } from "@/lib/yjs-board";
 
 describe("Yjs board adapter", () => {
   it("assigns stable object ids to legacy board snapshots", () => {
@@ -34,5 +34,19 @@ describe("Yjs board adapter", () => {
     const rightResult = boardDocumentFromYDoc(right);
     expect(leftResult.items.map((item) => item.id).sort()).toEqual(["note-right", "stroke-left"]);
     expect(rightResult.items.map((item) => item.id).sort()).toEqual(["note-right", "stroke-left"]);
+  });
+
+  it("preserves independent local and remote changes when recovering a cloud conflict", () => {
+    const base = createBoardDocument("Base title");
+    base.items.push({ id: "base-note", type: "text", text: "Keep this note", position: [0, 0], color: "#173C45", font_family: "Manrope", font_size: 20 });
+    const local = structuredClone(base);
+    local.title = "Local title";
+    local.items.push({ id: "local-stroke", type: "stroke", points: [[1, 1], [10, 10]], position: [0, 0], color: "#245E68", width: 4, opacity: 1, smoothing: 0.5 });
+    const remote = structuredClone(base);
+    remote.items.push({ id: "remote-note", type: "text", text: "Remote addition", position: [24, 32], color: "#269C93", font_family: "Manrope", font_size: 18 });
+
+    const merged = mergeBoardDocuments(base, local, remote);
+    expect(merged.title).toBe("Local title");
+    expect(merged.items.map((item) => item.id).sort()).toEqual(["base-note", "local-stroke", "remote-note"]);
   });
 });

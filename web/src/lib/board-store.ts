@@ -10,6 +10,26 @@ export interface BoardRecord {
   trashedAt: number | null;
   cloudId?: string | null;
   cloudRevision?: number | null;
+  cloudBaseDocument?: BoardDocument | null;
+  cloudSyncPending?: boolean;
+  cloudConflict?: BoardConflict | null;
+}
+
+export interface BoardConflict {
+  baseDocument: BoardDocument;
+  localDocument: BoardDocument;
+  remoteDocument: BoardDocument;
+  remoteRevision: number;
+  detectedAt: number;
+  resolved?: "merged" | "kept-local" | "kept-cloud";
+}
+
+export interface BoardCloudState {
+  cloudId: string;
+  cloudRevision: number;
+  cloudBaseDocument?: BoardDocument;
+  cloudSyncPending?: boolean;
+  cloudConflict?: BoardConflict | null;
 }
 
 const DATABASE = "likhio-local-workspace";
@@ -70,7 +90,7 @@ export async function getBoard(id: string): Promise<BoardRecord | null> {
   });
 }
 
-export async function saveBoard(id: string, document: BoardDocument, cloudState?: { cloudId: string; cloudRevision: number }): Promise<BoardRecord> {
+export async function saveBoard(id: string, document: BoardDocument, cloudState?: BoardCloudState): Promise<BoardRecord> {
   const db = await openDatabase();
   const transaction = db.transaction(STORE, "readwrite");
   const store = transaction.objectStore(STORE);
@@ -88,6 +108,9 @@ export async function saveBoard(id: string, document: BoardDocument, cloudState?
         trashedAt: previousRequest.result?.trashedAt ?? null,
         cloudId: cloudState?.cloudId ?? previousRequest.result?.cloudId ?? null,
         cloudRevision: cloudState?.cloudRevision ?? previousRequest.result?.cloudRevision ?? null,
+        cloudBaseDocument: cloudState?.cloudBaseDocument ?? previousRequest.result?.cloudBaseDocument ?? null,
+        cloudSyncPending: cloudState?.cloudSyncPending ?? previousRequest.result?.cloudSyncPending ?? false,
+        cloudConflict: cloudState?.cloudConflict === undefined ? previousRequest.result?.cloudConflict ?? null : cloudState.cloudConflict,
       };
       store.put(record);
       resolve();
@@ -99,8 +122,12 @@ export async function saveBoard(id: string, document: BoardDocument, cloudState?
   return record!;
 }
 
-export function setBoardCloudState(id: string, cloudId: string, cloudRevision: number): Promise<void> {
-  return updateBoard(id, (board) => ({ ...board, cloudId, cloudRevision }));
+export function setBoardCloudState(id: string, cloudId: string, cloudRevision: number, cloudBaseDocument?: BoardDocument): Promise<void> {
+  return updateBoard(id, (board) => ({ ...board, cloudId, cloudRevision, cloudBaseDocument: cloudBaseDocument ?? board.cloudBaseDocument ?? board.document }));
+}
+
+export function updateBoardCloudState(id: string, state: Partial<Pick<BoardRecord, "cloudId" | "cloudRevision" | "cloudBaseDocument" | "cloudSyncPending" | "cloudConflict">>): Promise<void> {
+  return updateBoard(id, (board) => ({ ...board, ...state }));
 }
 
 export async function createLocalBoard(document: BoardDocument): Promise<string> {

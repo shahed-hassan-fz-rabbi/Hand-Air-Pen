@@ -17,10 +17,11 @@ import { Button } from "@/components/ui/button";
 import { parseBoardFile, serializeBoardFile, type BoardDocument, type BoardObject, type TextObject } from "@/lib/board-document";
 import { orderedItemIndices } from "@/lib/canvas-renderer";
 import { createTemplateDocument } from "@/lib/board-templates";
-import { createLocalBoard, getBoard, localSaveFailureMessage, saveBoard } from "@/lib/board-store";
+import { createLocalBoard, getBoard, localSaveFailureMessage, saveBoard, updateBoardCloudState, type BoardConflict } from "@/lib/board-store";
 import { loadCloudBoard, saveCloudSnapshot } from "@/lib/supabase/boards";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { useBoardRealtime } from "@/components/board/use-board-realtime";
+import { mergeBoardDocuments } from "@/lib/yjs-board";
 
 const TOOLBAR: { id: CanvasTool; label: string; shortcut?: string; icon: LucideIcon }[] = [
   { id: "select", label: "Select", shortcut: "V", icon: MousePointer2 },
@@ -56,6 +57,10 @@ function getServerBoardThemeSnapshot() {
   return false;
 }
 
+function selectedObjectSet(source: BoardDocument | null, indices: readonly number[]) {
+  return source ? new Set(indices.filter((index) => index >= 0 && index < source.items.length)) : new Set<number>();
+}
+
 export function BoardEditor() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
@@ -89,6 +94,7 @@ export function BoardEditor() {
   const [cloudBoardId, setCloudBoardId] = useState<string | null>(null);
   const [connectivityMode, setConnectivityMode] = useState<ConnectivityMode>("offline");
   const [networkOnline, setNetworkOnline] = useState(true);
+  const [cloudConflict, setCloudConflict] = useState<BoardConflict | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -104,7 +110,7 @@ export function BoardEditor() {
         if (!record && isSupabaseConfigured()) {
           const cloud = await loadCloudBoard(boardId);
           if (cloud) {
-            await saveBoard(boardId, cloud.document, { cloudId: cloud.id, cloudRevision: cloud.revision });
+            await saveBoard(boardId, cloud.document, { cloudId: cloud.id, cloudRevision: cloud.revision, cloudBaseDocument: cloud.document, cloudSyncPending: false });
             cloudTarget.current = { id: cloud.id, revision: cloud.revision };
             setCloudBoardId(cloud.id);
             setConnectivityMode(preferredConnectivityMode(boardId, true));
@@ -125,6 +131,8 @@ export function BoardEditor() {
           setCloudBoardId(record.cloudId);
           setIsCloudBoard(true);
           setConnectivityMode(preferredConnectivityMode(boardId, true));
+          if (record.cloudSyncPending && !record.cloudConflict?.resolved) pendingCloudDocument.current = record.document;
+          if (record.cloudConflict && !record.cloudConflict.resolved) setCloudConflict(record.cloudConflict);
         } else {
           setConnectivityMode("offline");
         }
@@ -155,6 +163,12 @@ export function BoardEditor() {
     if (connectivityMode !== "low-bandwidth" || !navigator.onLine || cloudSyncRunning.current || !cloudTarget.current) return;
     cloudSyncRunning.current = true;
     try {
+      let record = await getBoard(boardId);
+      if (record?.cloudConflict && !record.cloudConflict.resolved) {
+        setCloudConflict(record.cloudConflict);
+        return;
+      }
+      if (!pendingCloudDocument.current && record?.cloudSyncPending) pendingCloudDocument.current = record.document;
       while (pendingCloudDocument.current && navigator.onLine && connectivityMode === "low-bandwidth") {
         const snapshot = pendingCloudDocument.current;
         pendingCloudDocument.current = null;
@@ -163,11 +177,31 @@ export function BoardEditor() {
         try {
           const revision = await saveCloudSnapshot(target.id, target.revision, snapshot);
           target.revision = revision;
-          await saveBoard(boardId, snapshot, { cloudId: target.id, cloudRevision: revision });
+          await updateBoardCloudState(boardId, { cloudId: target.id, cloudRevision: revision, cloudBaseDocument: snapshot, cloudSyncPending: boardRef.current !== snapshot, cloudConflict: null });
           if (boardRef.current === snapshot) setStatus("Saved on this device and synced with the cloud");
         } catch (reason) {
           const message = reason instanceof Error ? reason.message : "Cloud sync failed. Your device copy is safe.";
-          if (!message.includes("Another session saved a newer version")) pendingCloudDocument.current = boardRef.current ?? snapshot;
+          if (message.includes("Another session saved a newer version")) {
+            const remote = await loadCloudBoard(target.id);
+            record = await getBoard(boardId);
+            if (remote && record) {
+              const conflict: BoardConflict = {
+                baseDocument: record.cloudBaseDocument ?? snapshot,
+                localDocument: boardRef.current ?? record.document,
+                remoteDocument: remote.document,
+                remoteRevision: remote.revision,
+                detectedAt: Date.now(),
+              };
+              pendingCloudDocument.current = null;
+              await updateBoardCloudState(boardId, { cloudSyncPending: true, cloudConflict: conflict });
+              setCloudConflict(conflict);
+              setStatus("Cloud changed elsewhere. Choose how to preserve both versions.");
+              break;
+            }
+          } else {
+            pendingCloudDocument.current = boardRef.current ?? snapshot;
+            await updateBoardCloudState(boardId, { cloudSyncPending: true });
+          }
           if (boardRef.current === snapshot || message.includes("Another session saved a newer version")) setStatus(message);
           break;
         }
@@ -218,7 +252,7 @@ export function BoardEditor() {
     const timer = window.setTimeout(() => {
       void (async () => {
         const target = cloudTarget.current;
-        await saveBoard(boardId, board, target ? { cloudId: target.id, cloudRevision: target.revision } : undefined);
+        await saveBoard(boardId, board, target ? { cloudId: target.id, cloudRevision: target.revision, cloudSyncPending: true } : undefined);
         if (target && connectivityMode === "low-bandwidth") {
           pendingCloudDocument.current = board;
           if (navigator.onLine) await flushCloudQueue();
@@ -269,26 +303,22 @@ export function BoardEditor() {
     setBoard(next);
   }, []);
 
-  function selectedObjectSet(source = boardRef.current) {
-    return source ? new Set(selectedIndices.filter((index) => index >= 0 && index < source.items.length)) : new Set<number>();
-  }
-
-  function removeSelected() {
+  const removeSelected = useCallback(() => {
     const current = boardRef.current;
     if (!current || !selectedIndices.length) return;
-    const selectedSet = selectedObjectSet(current);
+    const selectedSet = selectedObjectSet(current, selectedIndices);
     applyEdit({ ...current, items: current.items.filter((_, index) => !selectedSet.has(index)) });
     setSelectedIndices([]);
-  }
+  }, [applyEdit, selectedIndices]);
 
-  function copySelected() {
+  const copySelected = useCallback(() => {
     const current = boardRef.current;
     if (!current) return;
-    const selectedSet = selectedObjectSet(current);
+    const selectedSet = selectedObjectSet(current, selectedIndices);
     clipboard.current = current.items.filter((_, index) => selectedSet.has(index)).map((item) => structuredClone(item));
-  }
+  }, [selectedIndices]);
 
-  function pasteObjects() {
+  const pasteObjects = useCallback(() => {
     const current = boardRef.current;
     if (!current || clipboard.current.length === 0) return;
     const ordered = orderedItemIndices(current.items).map((index) => current.items[index]);
@@ -301,36 +331,37 @@ export function BoardEditor() {
     const nextItems = [...ordered, ...copies].map((item, index) => ({ ...item, layer: index } as BoardObject));
     applyEdit({ ...current, items: nextItems });
     setSelectedIndices(copies.map((_, index) => ordered.length + index));
-  }
+  }, [applyEdit]);
 
-  function duplicateSelected() {
+  const duplicateSelected = useCallback(() => {
     copySelected();
     pasteObjects();
-  }
+  }, [copySelected, pasteObjects]);
 
-  function groupSelected() {
+  const groupSelected = useCallback(() => {
     const current = boardRef.current;
     if (!current || selectedIndices.length < 2) return;
-    const selectedSet = selectedObjectSet(current);
+    const selectedSet = selectedObjectSet(current, selectedIndices);
     const groupId = crypto.randomUUID();
     applyEdit({ ...current, items: current.items.map((item, index) => selectedSet.has(index) ? { ...item, group_id: groupId } as BoardObject : item) });
-  }
+  }, [applyEdit, selectedIndices]);
 
-  function ungroupSelected() {
+  const ungroupSelected = useCallback(() => {
     const current = boardRef.current;
     if (!current) return;
-    const selectedSet = selectedObjectSet(current);
+    const selectedSet = selectedObjectSet(current, selectedIndices);
     applyEdit({ ...current, items: current.items.map((item, index) => {
       if (!selectedSet.has(index)) return item;
-      const { group_id: _groupId, ...rest } = item;
+      const rest = { ...item };
+      delete rest.group_id;
       return rest as BoardObject;
     }) });
-  }
+  }, [applyEdit, selectedIndices]);
 
   function toggleLockSelected() {
     const current = boardRef.current;
     if (!current || !selectedIndices.length) return;
-    const selectedSet = selectedObjectSet(current);
+    const selectedSet = selectedObjectSet(current, selectedIndices);
     const unlock = current.items.filter((_, index) => selectedSet.has(index)).every((item) => item.locked);
     applyEdit({ ...current, items: current.items.map((item, index) => selectedSet.has(index) ? { ...item, locked: !unlock } as BoardObject : item) });
   }
@@ -338,7 +369,7 @@ export function BoardEditor() {
   function changeLayer(toFront: boolean) {
     const current = boardRef.current;
     if (!current || selectedIndices.length === 0) return;
-    const selectedSet = selectedObjectSet(current);
+    const selectedSet = selectedObjectSet(current, selectedIndices);
     const order = orderedItemIndices(current.items);
     const selected = order.filter((index) => selectedSet.has(index));
     const remaining = order.filter((index) => !selectedSet.has(index));
@@ -359,19 +390,27 @@ export function BoardEditor() {
       const typing = target?.matches("input, textarea, select, [contenteditable='true']");
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
         event.preventDefault();
-        event.shiftKey ? redo() : undo();
+        if (event.shiftKey) redo();
+        else undo();
       } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "y") {
-        event.preventDefault(); redo();
+        event.preventDefault();
+        redo();
       } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "c" && !typing) {
-        event.preventDefault(); copySelected();
+        event.preventDefault();
+        copySelected();
       } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "v" && !typing) {
-        event.preventDefault(); pasteObjects();
+        event.preventDefault();
+        pasteObjects();
       } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "d" && !typing) {
-        event.preventDefault(); duplicateSelected();
+        event.preventDefault();
+        duplicateSelected();
       } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "g" && !typing) {
-        event.preventDefault(); event.shiftKey ? ungroupSelected() : groupSelected();
+        event.preventDefault();
+        if (event.shiftKey) ungroupSelected();
+        else groupSelected();
       } else if (!typing && (event.key === "Delete" || event.key === "Backspace") && selectedIndices.length > 0) {
-        event.preventDefault(); removeSelected();
+        event.preventDefault();
+        removeSelected();
       } else if (!typing && event.key === "Escape" && presentation) {
         setPresentation(false);
         if (window.document.fullscreenElement) void window.document.exitFullscreen();
@@ -382,7 +421,7 @@ export function BoardEditor() {
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [presentation, redo, selectedIndices, undo]);
+  }, [copySelected, duplicateSelected, groupSelected, pasteObjects, presentation, redo, removeSelected, selectedIndices, undo, ungroupSelected]);
 
   function downloadFile(name: string, contents: BlobPart, mime: string) {
     const url = URL.createObjectURL(new Blob([contents], { type: mime }));
@@ -468,6 +507,37 @@ export function BoardEditor() {
     if (mode === "low-bandwidth" && boardRef.current) pendingCloudDocument.current = boardRef.current;
   }
 
+  async function resolveCloudConflict(choice: "merged" | "kept-local" | "kept-cloud") {
+    if (!cloudConflict || !cloudTarget.current) return;
+    const localDocument = boardRef.current ?? cloudConflict.localDocument;
+    const document = choice === "kept-cloud"
+      ? cloudConflict.remoteDocument
+      : choice === "merged"
+        ? mergeBoardDocuments(cloudConflict.baseDocument, localDocument, cloudConflict.remoteDocument)
+        : localDocument;
+    const resolvedConflict: BoardConflict = { ...cloudConflict, localDocument, resolved: choice };
+    const target = cloudTarget.current;
+    target.revision = cloudConflict.remoteRevision;
+    await saveBoard(boardId, document, {
+      cloudId: target.id,
+      cloudRevision: target.revision,
+      cloudBaseDocument: cloudConflict.remoteDocument,
+      cloudSyncPending: choice !== "kept-cloud",
+      cloudConflict: resolvedConflict,
+    });
+    boardRef.current = document;
+    setBoard(document);
+    setCloudConflict(null);
+    if (choice === "kept-cloud") {
+      pendingCloudDocument.current = null;
+      setStatus("Cloud version restored. Both versions remain in this device’s conflict backup.");
+    } else {
+      pendingCloudDocument.current = document;
+      setStatus(choice === "merged" ? "Versions merged locally; syncing the merged board…" : "Device version selected; syncing it over the newer cloud version…");
+      void flushCloudQueue();
+    }
+  }
+
   async function togglePresentation() {
     if (!presentation) {
       setPresentation(true);
@@ -503,7 +573,7 @@ export function BoardEditor() {
               </div>
               <div className="mt-3 grid gap-2 border-t border-[var(--line)] pt-3">
                 <div className="rounded-xl bg-[var(--surface-soft)] p-3"><span className="flex items-center gap-2 text-xs font-semibold text-[var(--muted-ink)]"><Wifi size={14} aria-hidden="true" />Local Network Classroom <span className="ml-auto text-[10px] font-semibold text-amber-800">Unavailable</span></span><p className="mt-1 text-[11px] leading-5 text-[var(--quiet-ink)]">Needs a teacher-side host/signaling service and trusted HTTPS setup. Separate-device LAN testing is not done.</p></div>
-                <div className="rounded-xl bg-[var(--surface-soft)] p-3"><span className="flex items-center gap-2 text-xs font-semibold text-[var(--muted-ink)]"><Radio size={14} aria-hidden="true" />Online Live Classroom <span className="ml-auto text-[10px] font-semibold text-amber-800">Unavailable</span></span><p className="mt-1 text-[11px] leading-5 text-[var(--quiet-ink)]">Needs hosted room signaling, short-lived permissions, and a WebRTC media relay. No meeting is created here.</p></div>
+                <div className="rounded-xl bg-[var(--surface-soft)] p-3"><span className="flex items-center gap-2 text-xs font-semibold text-[var(--muted-ink)]"><Radio size={14} aria-hidden="true" />Online Live Classroom</span><p className="mt-1 text-[11px] leading-5 text-[var(--quiet-ink)]">Browser meeting with a shared vector board, mic, camera, screen share, participant controls and chat. Requires server-side LiveKit configuration.</p><Link href="/classroom/new" className="mt-2 inline-flex min-h-9 items-center gap-2 rounded-lg bg-[var(--primary)] px-3 text-xs font-semibold text-white hover:bg-[var(--primary-strong)]"><Radio size={13} aria-hidden="true" />Start a classroom</Link></div>
               </div>
             </div>
           </details>
@@ -521,6 +591,15 @@ export function BoardEditor() {
           <Button variant="secondary" size="icon" aria-label="Presentation mode" title="Presentation mode" onClick={() => void togglePresentation()}><Maximize size={16} aria-hidden="true" /></Button>
         </div>
       </header>}
+
+      {!presentation && cloudConflict && <section aria-label="Cloud sync conflict" className="z-20 flex flex-wrap items-center justify-between gap-3 border-b border-amber-300 bg-amber-50 px-4 py-3 text-amber-950 sm:px-6">
+        <div className="min-w-0"><h2 className="text-sm font-semibold">This board changed on another device</h2><p className="mt-0.5 text-xs leading-5 text-amber-900">Your local and cloud snapshots are both saved here. Merge independent edits, keep this device’s version, or open the cloud version.</p></div>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="primary" size="small" onClick={() => void resolveCloudConflict("merged")}>Merge versions</Button>
+          <Button variant="secondary" size="small" onClick={() => void resolveCloudConflict("kept-local")}>Keep this device</Button>
+          <Button variant="ghost" size="small" onClick={() => void resolveCloudConflict("kept-cloud")}>Use cloud version</Button>
+        </div>
+      </section>}
 
       <section className="relative min-h-0 flex-1 overflow-hidden" aria-label="Whiteboard workspace">
         <CanvasSurface ref={canvasRef} document={board} tool={tool} color={inkColor} strokeWidth={inkWidth} selectedIndices={selectedIndices} onSelect={setSelectedIndices} onDocumentChange={applyEdit} onTextRequest={(point) => { setTextPoint(point); setTextValue(""); }} onZoomChange={setZoom} onContextRequest={openContextMenu} sensitivity={sensitivity} />

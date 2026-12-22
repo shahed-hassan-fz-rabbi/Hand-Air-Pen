@@ -148,7 +148,6 @@ export function drawBoard(
     right: screenToWorld({ x: width, y: height }, view).x,
     bottom: screenToWorld({ x: width, y: height }, view).y,
   };
-  const selected = new Set(selectedIndices);
   orderedItemIndices(document.items).forEach((index) => {
     const item = document.items[index];
     if (erased.has(index)) return;

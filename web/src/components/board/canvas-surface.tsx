@@ -311,7 +311,10 @@ export const CanvasSurface = forwardRef<WhiteboardHandle, Props>(function Canvas
       if (index !== null) {
         const item = documentRef.current.items[index];
         const selected = new Set(selectedRef.current);
-        if (event.shiftKey) selected.has(index) ? selected.delete(index) : selected.add(index);
+        if (event.shiftKey) {
+          if (selected.has(index)) selected.delete(index);
+          else selected.add(index);
+        }
         else if (!selected.has(index)) {
           selected.clear();
           if (item.group_id) documentRef.current.items.forEach((candidate, candidateIndex) => { if (candidate.group_id === item.group_id) selected.add(candidateIndex); });
