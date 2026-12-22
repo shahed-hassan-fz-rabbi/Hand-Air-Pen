@@ -14,6 +14,8 @@ web/out/
 web/coverage/
 web/test-results/
 web/playwright-report/
+.env.local
+.env.*.local
 web/.env.local
 web/supabase/.temp/
 web/*.tsbuildinfo
