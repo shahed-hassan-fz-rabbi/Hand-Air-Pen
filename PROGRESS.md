@@ -1,5 +1,13 @@
 # Progress
 
+## 2026-12-22 — Website UI refinement
+
+- Unified the browser design tokens, button states, focus treatment, typography, and panel styles across the landing page, workspace, account/auth screens, and whiteboard shell while retaining the official Likhio identity and Mist & Lagoon palette.
+- Refined the homepage preview and copy to describe local browser behavior accurately, tightened workspace board actions and account navigation, and improved auth form sizing and labels.
+- Collapsed the homepage navigation into a compact menu below desktop width after checking the production build at 320×780, 375×844, 768×1024, and 1440×900. Home, workspace, and sign-in were checked at 320, 375, 768, and 1440px; the board was checked at 375 and 1440px. No document-level horizontal overflow appeared in those checks.
+- Verified `npm run typecheck`, `npm test` (13 tests), `npm run lint` (0 errors; 7 existing board/canvas warnings), and `npm run build`.
+- Live browser screenshots were reviewed at phone, tablet, and desktop widths. Physical webcam behavior, hosted auth, and real-time cloud collaboration were not part of this visual pass.
+
 ## 2026-12-18 — SaaS infrastructure foundation
 
 - Added the first Supabase migration for profiles, personal/team workspaces, memberships, boards, version rows, board permissions, comments, invitations, private assets, account settings, and reserved billing records.
@@ -12,7 +20,7 @@
 
 ## 2026-12-18 — Professional product refinement
 
-- Reviewed the desktop and browser implementations against `FEATURE_MATRIX.md`, `ROADMAP.md`, existing test records, and current screens. The web application remains local-first; account, cloud, collaboration, and paid services are not present.
+- Reviewed the desktop and browser implementations against `FEATURE_MATRIX.md`, `ROADMAP.md`, existing test records, and current screens. The web application remains local-first; account and cloud foundations exist, but hosted services and complete collaboration are not configured.
 - Improved browser object editing: multi-selection, lasso, resize and rotate handles, duplicate/copy/paste, grouping, locking, layer order, keyboard delete, and contextual object controls. Added desktop batch movement history and right-click duplicate, group/ungroup, lock/unlock, layer ordering, and delete actions.
 - Extended `.likhio` objects with optional rotation, lock, group, and layer fields. Added a shared fixture that round-trips through browser and desktop codecs.
 - Added Air Writing Natural/Smooth/Precision presets and local diagnostics for camera, tracking, rendering, confidence, processing time, gesture, and raw/filtered fingertip position. Camera permission remains explicit and frames stay local.

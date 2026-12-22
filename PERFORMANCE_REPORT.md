@@ -1,5 +1,9 @@
 # Performance and package report
 
+## 2026-12-22 — UI refinement
+
+- No performance benchmark was run for this visual-only update. Existing hardware and synthetic measurements remain unchanged and environment-specific.
+
 Measurements in this report describe this Windows 10 host and the current prototype build. They are not targets or guarantees for low-end laptops.
 
 ## Windows package

@@ -1,5 +1,14 @@
 # Test report
 
+## Website UI refinement — 2026-12-22
+
+- `cd web && npm run typecheck`: passed.
+- `cd web && npm test`: 13 tests passed across 2 files.
+- `cd web && npm run lint`: exited successfully with 7 existing board/canvas warnings and no lint errors.
+- `cd web && npm run build`: optimized Next.js production build passed.
+- Reviewed the production site in a browser at explicit 320×780, 375×844, 768×1024, and 1440×900 viewports. Home, workspace, and sign-in were checked at all four widths; the board was checked at 375 and 1440px. No document-level horizontal overflow appeared. The tablet homepage uses a compact menu; the board tool rail intentionally scrolls horizontally on phone widths.
+- Visual captures were inspected in the live browser. Camera activation, hosted sign-in, and cloud collaboration were not tested in this UI-only pass.
+
 ## SaaS infrastructure foundation — local verification
 
 - `cd web && npm run typecheck`: passed.

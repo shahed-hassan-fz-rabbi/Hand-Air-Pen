@@ -1,137 +1,136 @@
 import Link from "next/link";
-import { ArrowDownRight, ArrowRight, ArrowUpRight, BookOpen, Check, GraduationCap, MousePointer2, PenLine, Shapes, Sparkles, UsersRound } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BookOpen, Check, FileDown, GraduationCap, MousePointer2, PenLine, Shapes, Sparkles } from "lucide-react";
 import { BrandLogo } from "@/components/layout/brand-logo";
 import { Button } from "@/components/ui/button";
 
-const ideas = [
-  { x: "5%", y: "16%", title: "What if we began with", color: "var(--accent-soft)", rotate: "-5deg" },
-  { x: "34%", y: "9%", title: "the question?", color: "#f5edcf", rotate: "3deg" },
-  { x: "19%", y: "58%", title: "Make room for the", color: "#f0eafb", rotate: "2deg" },
-  { x: "52%", y: "51%", title: "unexpected answer.", color: "#e8f3ee", rotate: "-3deg" },
+const notes = [
+  { x: "6%", y: "17%", title: "Start with a question", color: "#e5f3f1", rotate: "-4deg" },
+  { x: "42%", y: "20%", title: "Make the idea visible", color: "#f8edce", rotate: "3deg" },
+  { x: "21%", y: "57%", title: "Connect the details", color: "#eee9f8", rotate: "2deg" },
+  { x: "59%", y: "51%", title: "Leave room to grow", color: "#eaf4ed", rotate: "-2deg" },
 ];
 
 export function HomePage() {
   return (
     <main className="overflow-hidden bg-white">
-      <header className="site-container flex h-[82px] items-center justify-between">
+      <a href="#home-content" className="skip-link">Skip to content</a>
+      <header className="site-container relative z-30 flex min-h-[72px] items-center justify-between gap-4 border-b border-transparent">
         <BrandLogo />
-        <nav aria-label="Main navigation" className="hidden items-center gap-8 text-[13px] font-semibold text-[var(--muted-ink)] md:flex">
-          <a className="hover:text-[var(--primary)]" href="#product">Product</a>
-          <a className="hover:text-[var(--primary)]" href="#education">Education</a>
-          <a className="hover:text-[var(--primary)]" href="#templates">Templates</a>
-          <a className="hover:text-[var(--primary)]" href="#download">Desktop app</a>
+        <nav aria-label="Main navigation" className="hidden items-center gap-7 text-[13px] font-semibold text-[var(--muted-ink)] lg:flex">
+          <a className="transition-colors hover:text-[var(--primary)]" href="#product">Product</a>
+          <a className="transition-colors hover:text-[var(--primary)]" href="#education">For educators</a>
+          <a className="transition-colors hover:text-[var(--primary)]" href="#templates">Templates</a>
+          <a className="transition-colors hover:text-[var(--primary)]" href="#download">Desktop app</a>
+          <Link className="transition-colors hover:text-[var(--primary)]" href="/workspace">Workspace</Link>
         </nav>
-        <div className="flex items-center gap-2 sm:gap-3">
-          <Button asChild variant="ghost" size="small" className="hidden sm:inline-flex"><Link href="/workspace">Open workspace</Link></Button>
-          <Button asChild variant="primary" size="small"><Link href="/board/new">Try without signing up <ArrowRight size={15} aria-hidden="true" /></Link></Button>
+        <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+          <Button asChild variant="ghost" size="small" className="hidden lg:inline-flex"><Link href="/auth/sign-in">Sign in</Link></Button>
+          <Button asChild variant="primary" size="small" className="max-[420px]:hidden"><Link href="/board/new">Start a board <ArrowRight size={15} aria-hidden="true" /></Link></Button>
+          <details className="relative lg:hidden">
+            <summary aria-label="Open site navigation" className="grid h-10 w-10 list-none place-items-center rounded-xl border border-[var(--line)] text-[var(--primary)] hover:bg-[var(--accent-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]">
+              <span aria-hidden="true" className="flex flex-col gap-[4px]"><span className="h-[1.5px] w-[17px] bg-current" /><span className="h-[1.5px] w-[17px] bg-current" /><span className="h-[1.5px] w-[17px] bg-current" /></span>
+            </summary>
+            <nav aria-label="Mobile navigation" className="panel-float absolute right-0 top-12 grid w-52 gap-1 rounded-2xl border border-[var(--line)] bg-white p-2 text-sm font-semibold">
+              <a className="rounded-xl px-3 py-2.5 hover:bg-[var(--accent-soft)]" href="#product">Product</a>
+              <a className="rounded-xl px-3 py-2.5 hover:bg-[var(--accent-soft)]" href="#education">For educators</a>
+              <a className="rounded-xl px-3 py-2.5 hover:bg-[var(--accent-soft)]" href="#templates">Templates</a>
+              <a className="rounded-xl px-3 py-2.5 hover:bg-[var(--accent-soft)]" href="#download">Desktop app</a>
+              <Link className="rounded-xl px-3 py-2.5 text-[var(--primary)] hover:bg-[var(--accent-soft)]" href="/board/new">Start a board</Link>
+              <Link className="rounded-xl px-3 py-2.5 hover:bg-[var(--accent-soft)]" href="/workspace">Workspace</Link>
+              <Link className="rounded-xl px-3 py-2.5 hover:bg-[var(--accent-soft)]" href="/auth/sign-in">Sign in</Link>
+            </nav>
+          </details>
         </div>
       </header>
 
-      <section className="site-container grid min-h-[640px] items-center gap-8 py-12 lg:grid-cols-[0.88fr_1.12fr] lg:py-16">
-        <div className="relative z-10 max-w-[510px]">
-          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[var(--line)] bg-[#fbfdfd] px-3.5 py-2 text-xs font-semibold text-[var(--muted-ink)]">
-            <span className="h-2 w-2 rounded-full bg-[var(--accent)]" />
-            A shared space for thinking out loud
-          </div>
-          <h1 className="text-[clamp(3.1rem,6.2vw,5.2rem)] font-semibold leading-[1.04] tracking-[-0.065em] text-[var(--primary-strong)]">
-            Ideas take<br />shape <span className="font-normal text-[var(--accent)]">here.</span>
-          </h1>
-          <p className="mt-6 max-w-[420px] text-[17px] leading-8 text-[var(--muted-ink)]">
-            Sketch a thought, connect it to another, and see what your team can make together. Start with a blank board in your browser.
+      <section id="home-content" className="site-container grid min-h-[610px] grid-cols-1 items-center gap-10 py-10 sm:py-14 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-12 lg:py-16">
+        <div className="relative z-10 min-w-0 max-w-[520px]">
+          <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--surface-soft)] px-3.5 py-2 text-xs font-semibold text-[var(--muted-ink)]">
+            <span className="status-dot" aria-hidden="true" />A calmer place to work ideas out
           </p>
-          <div className="mt-8 flex flex-wrap items-center gap-3">
-            <Button asChild variant="primary" className="min-h-12 px-5"><Link href="/board/new">Open a free board <ArrowRight size={16} aria-hidden="true" /></Link></Button>
-            <Button asChild variant="secondary" className="min-h-12 px-5"><Link href="/workspace">Explore the workspace</Link></Button>
+          <h1 className="max-w-[560px] text-[clamp(3rem,6.6vw,5.2rem)] font-semibold leading-[1.02] tracking-[-0.07em] text-[var(--primary-strong)]">
+            Ideas take<br />shape here.
+          </h1>
+          <p className="mt-6 max-w-[435px] text-[16px] leading-7 text-[var(--muted-ink)] sm:text-[17px] sm:leading-8">
+            Sketch, write, and connect your thoughts on one open canvas. Start in the browser with a mouse, stylus, or local Air Writing.
+          </p>
+          <div className="mt-7 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
+            <Button asChild variant="primary" className="min-h-12 w-full px-5 sm:w-auto"><Link href="/board/new">Open a free board <ArrowRight size={16} aria-hidden="true" /></Link></Button>
+            <Button asChild variant="secondary" className="min-h-12 w-full px-5 sm:w-auto"><Link href="/workspace">Explore your workspace</Link></Button>
           </div>
-          <div className="mt-5 flex items-center gap-2 text-xs text-[var(--quiet-ink)]"><Check size={14} className="text-[var(--accent)]" aria-hidden="true" /> No account needed · Your guest boards stay in this browser</div>
+          <p className="mt-4 flex items-center gap-2 text-xs leading-5 text-[var(--quiet-ink)]"><Check size={15} className="shrink-0 text-[var(--accent)]" aria-hidden="true" />No account needed. Guest boards stay in this browser.</p>
         </div>
 
-        <div aria-label="A preview of a Likhio idea board" className="relative mx-auto h-[410px] w-full max-w-[690px] overflow-hidden rounded-[30px] border border-[#dbe8e6] bg-[#f5faf9] shadow-[0_40px_100px_-55px_rgba(23,60,69,.42)] sm:h-[480px]">
-          <div className="absolute inset-0 bg-[radial-gradient(#b9d4d1_0.8px,transparent_0.8px)] bg-[size:22px_22px] opacity-60" />
-          <div className="absolute left-[7%] top-[7%] flex items-center gap-2 rounded-xl border border-[#e0e9e8] bg-white/95 px-3 py-2 text-[11px] font-semibold text-[var(--muted-ink)] shadow-sm">
-            <span className="grid h-6 w-6 place-items-center rounded-lg bg-[var(--accent-soft)] text-[var(--primary)]"><PenLine size={13} aria-hidden="true" /></span>
-            Workshop ideas
+        <div role="img" aria-label="A Likhio board preview with connected notes on a dotted white canvas" className="relative mx-auto h-[340px] w-full min-w-0 max-w-[700px] overflow-hidden rounded-[26px] border border-[#dbe8e6] bg-[#f5faf9] shadow-[0_30px_85px_-58px_rgba(23,60,69,.44)] sm:h-[440px] sm:rounded-[30px]">
+          <div className="absolute inset-0 bg-[radial-gradient(#b9d4d1_0.75px,transparent_0.75px)] bg-[size:22px_22px] opacity-60" />
+          <div className="absolute left-4 right-4 top-4 z-10 flex items-center justify-between rounded-xl border border-[#dfe9e8] bg-white/95 px-3 py-2 shadow-sm sm:left-6 sm:right-6 sm:top-6 sm:px-4">
+            <div className="flex items-center gap-2.5 text-xs font-semibold text-[var(--primary)]"><span className="grid h-7 w-7 place-items-center rounded-lg bg-[var(--accent-soft)]"><PenLine size={14} aria-hidden="true" /></span>Workshop ideas</div>
+            <span className="inline-flex items-center gap-1.5 text-[10px] font-medium text-[var(--quiet-ink)]"><span className="status-dot" aria-hidden="true" />Preview</span>
           </div>
-          <svg className="absolute inset-0 h-full w-full" viewBox="0 0 690 480" fill="none" aria-hidden="true">
-            <path d="M193 144 C260 108 270 163 333 150 S425 123 483 181" stroke="#269C93" strokeWidth="2.5" strokeLinecap="round" strokeDasharray="3 7" />
-            <path d="M190 280 C267 257 310 211 365 214" stroke="#87BDB8" strokeWidth="2" strokeLinecap="round" />
-            <path d="M420 310 C468 270 486 239 511 206" stroke="#87BDB8" strokeWidth="2" strokeLinecap="round" />
-            <circle cx="333" cy="150" r="5" fill="#269C93"/><circle cx="365" cy="214" r="5" fill="#269C93"/>
+          <svg className="absolute inset-0 h-full w-full" viewBox="0 0 700 440" fill="none" aria-hidden="true">
+            <path d="M184 151 C245 116 272 167 338 151 S427 126 488 184" stroke="#269C93" strokeWidth="2.25" strokeLinecap="round" strokeDasharray="3 8" />
+            <path d="M202 289 C273 267 312 220 372 218" stroke="#8CBFBA" strokeWidth="2" strokeLinecap="round" />
+            <path d="M425 317 C472 279 491 246 517 213" stroke="#8CBFBA" strokeWidth="2" strokeLinecap="round" />
+            <circle cx="338" cy="151" r="4.5" fill="#269C93" /><circle cx="372" cy="218" r="4.5" fill="#269C93" />
           </svg>
-          {ideas.map((idea) => (
-            <div key={idea.title} className="absolute flex h-[108px] w-[153px] items-start rounded-[3px] p-4 text-[14px] font-medium leading-6 text-[#25474a] shadow-[0_9px_18px_-15px_rgba(23,60,69,.55)] sm:h-[125px] sm:w-[180px] sm:p-5" style={{ left: idea.x, top: idea.y, backgroundColor: idea.color, rotate: idea.rotate }}>
-              <span>{idea.title}</span>
-              <span className="absolute bottom-3 left-5 h-px w-8 bg-[#85b7b4]" />
+          {notes.map((note) => (
+            <div key={note.title} className="absolute flex h-[82px] w-[125px] items-start rounded-[3px] p-3 text-[12px] font-medium leading-5 text-[#25474a] shadow-[0_9px_18px_-15px_rgba(23,60,69,.55)] sm:h-[112px] sm:w-[168px] sm:p-4 sm:text-[14px] sm:leading-6" style={{ left: note.x, top: note.y, backgroundColor: note.color, rotate: note.rotate }}>
+              <span>{note.title}</span><span className="absolute bottom-3 left-3 h-px w-7 bg-[#85b7b4] sm:left-4 sm:w-9" />
             </div>
           ))}
-          <div className="absolute bottom-[11%] left-[10%] rounded-2xl border border-[#dce8e7] bg-white px-4 py-3 shadow-sm">
-            <div className="flex items-center gap-2 text-xs font-semibold text-[var(--primary)]"><UsersRound size={14} aria-hidden="true" /> Your team, in the same room</div>
-            <div className="mt-2 flex -space-x-2" aria-hidden="true">
-              {[["#c7e7e1", "A"], ["#f4e2c6", "M"], ["#d8d5f0", "S"]].map(([bg, initial]) => <span key={initial} className="grid h-7 w-7 place-items-center rounded-full border-2 border-white text-[10px] font-semibold text-[var(--ink)]" style={{ backgroundColor: bg }}>{initial}</span>)}
-              <span className="grid h-7 w-7 place-items-center rounded-full border-2 border-white bg-[var(--accent)] text-[10px] font-semibold text-white">+</span>
-            </div>
+          <div className="absolute bottom-4 left-4 flex items-center gap-2 rounded-xl border border-[#dce8e7] bg-white/95 px-3 py-2 text-[10px] font-medium text-[var(--muted-ink)] shadow-sm sm:bottom-6 sm:left-6 sm:px-4 sm:py-2.5 sm:text-xs"><FileDown size={14} className="text-[var(--accent)]" aria-hidden="true" />A draft saved in your browser</div>
+          <div className="absolute bottom-4 right-4 flex h-9 items-center gap-1 rounded-xl border border-[#dce8e7] bg-white p-1 shadow-sm sm:bottom-6 sm:right-6" aria-hidden="true">
+            {[MousePointer2, PenLine, Shapes].map((Icon, index) => <span key={index} className={`grid h-7 w-7 place-items-center rounded-lg ${index === 1 ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "text-[var(--muted-ink)]"}`}><Icon size={15} /></span>)}
           </div>
-          <div className="absolute bottom-[8%] right-[7%] flex h-10 items-center gap-1 rounded-xl border border-[#dce8e7] bg-white p-1 shadow-sm" aria-hidden="true">
-            <span className="grid h-8 w-8 place-items-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]"><MousePointer2 size={16} /></span>
-            <span className="grid h-8 w-8 place-items-center rounded-lg text-[var(--muted-ink)]"><PenLine size={16} /></span>
-            <span className="grid h-8 w-8 place-items-center rounded-lg text-[var(--muted-ink)]"><Shapes size={16} /></span>
-          </div>
-          <span className="absolute right-[18%] top-[18%] h-3 w-3 rounded-full border-2 border-white bg-[#7563c7] shadow" />
-          <span className="absolute right-[16%] top-[22%] rounded-md bg-[#7563c7] px-2 py-1 text-[9px] font-semibold text-white">Ari</span>
         </div>
       </section>
 
-      <section id="product" className="border-y border-[var(--line)] bg-[#f7faf9] py-16 sm:py-20">
+      <section id="product" className="scroll-mt-6 border-y border-[var(--line)] bg-[var(--surface-soft)] py-16 sm:py-20">
         <div className="site-container">
-          <div className="max-w-[560px]">
-            <p className="text-sm font-semibold text-[var(--accent)]">Made for the first mark</p>
-            <h2 className="mt-3 text-3xl font-semibold tracking-[-0.04em] text-[var(--primary-strong)] sm:text-[42px]">A canvas that stays out of your way.</h2>
-            <p className="mt-4 leading-7 text-[var(--muted-ink)]">Start in the browser. Keep your ideas on one open surface, then bring them to the Windows app whenever you need your desk setup.</p>
+          <div className="grid gap-5 md:grid-cols-[0.8fr_1.2fr] md:items-end">
+            <div><p className="text-sm font-semibold text-[var(--accent)]">A canvas for the next thought</p><h2 className="mt-3 max-w-[480px] text-3xl font-semibold leading-tight tracking-[-0.045em] text-[var(--primary-strong)] sm:text-[40px]">Make a mark, then make sense of it.</h2></div>
+            <p className="max-w-[510px] text-sm leading-7 text-[var(--muted-ink)] md:justify-self-end">Keep your notes, sketches, and diagrams together on one browser board. Air Writing runs on your device after you choose to turn on the camera.</p>
           </div>
-          <div className="mt-10 grid gap-4 md:grid-cols-3">
-            <Feature icon={<PenLine size={18} />} title="Write naturally" description="Draw with a mouse or stylus. Use Air Writing when you choose to turn on your camera." />
-            <Feature icon={<Shapes size={18} />} title="Give thoughts a place" description="Add notes, text, and shapes, then move them around your open canvas." />
-            <Feature icon={<BookOpen size={18} />} title="Keep your work yours" description="Boards save in this browser and export in the same .likhio format as the desktop prototype." />
+          <div className="mt-9 grid gap-3 sm:grid-cols-3 sm:gap-4">
+            <Feature icon={<PenLine size={18} aria-hidden="true" />} title="Write it your way" description="Use a mouse, stylus, or optional webcam Air Writing. Camera frames stay on this device." />
+            <Feature icon={<Shapes size={18} aria-hidden="true" />} title="Move ideas around" description="Add notes, text, and shapes, then arrange them wherever the thought leads." />
+            <Feature icon={<BookOpen size={18} aria-hidden="true" />} title="Keep a portable board" description="Save locally and export a .likhio file that the browser and Windows app can open." />
           </div>
         </div>
       </section>
 
-      <section id="education" className="site-container grid gap-10 py-16 md:grid-cols-[1fr_auto] md:items-center sm:py-20">
+      <section id="education" className="site-container grid gap-8 py-16 sm:py-20 md:grid-cols-[1fr_auto] md:items-center">
         <div className="max-w-[650px]">
           <div className="mb-4 grid h-10 w-10 place-items-center rounded-xl bg-[var(--accent-soft)] text-[var(--primary)]"><GraduationCap size={20} aria-hidden="true" /></div>
-          <h2 className="text-3xl font-semibold tracking-[-0.04em] text-[var(--primary-strong)]">A little more room to teach.</h2>
-          <p className="mt-3 max-w-[560px] leading-7 text-[var(--muted-ink)]">Build a lesson as it unfolds: one shared board for diagrams, handwriting, and questions. Browser classrooms and collaboration are on the roadmap.</p>
+          <h2 className="text-3xl font-semibold tracking-[-0.045em] text-[var(--primary-strong)]">A little more room to teach.</h2>
+          <p className="mt-3 max-w-[560px] text-sm leading-7 text-[var(--muted-ink)]">Prepare a lesson with diagrams, handwriting, and space for questions. Use a blank page or open a lesson template when class begins.</p>
         </div>
-        <Button asChild variant="secondary" className="w-fit"><Link href="/board/new?template=lesson">Open a lesson board <ArrowUpRight size={15} aria-hidden="true" /></Link></Button>
+        <Button asChild variant="secondary" className="w-fit min-h-11"><Link href="/board/new?template=lesson">Start a lesson board <ArrowUpRight size={15} aria-hidden="true" /></Link></Button>
       </section>
 
-      <section id="templates" className="border-y border-[var(--line)] bg-[#fbfdfc] py-14">
-        <div className="site-container flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
-          <div><p className="text-sm font-semibold text-[var(--accent)]">A useful place to begin</p><h2 className="mt-2 text-3xl font-semibold tracking-[-0.04em] text-[var(--primary-strong)]">Choose a starting point.</h2></div>
-          <div className="flex flex-wrap gap-2">
-            <TemplateLink label="Idea workshop" href="/board/new?template=workshop" />
-            <TemplateLink label="Weekly planning" href="/board/new?template=planning" />
-            <TemplateLink label="Lesson notes" href="/board/new?template=lesson" />
-          </div>
+      <section id="templates" className="scroll-mt-6 border-y border-[var(--line)] bg-white py-14 sm:py-16">
+        <div className="site-container flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+          <div><p className="text-sm font-semibold text-[var(--accent)]">A useful place to begin</p><h2 className="mt-2 text-3xl font-semibold tracking-[-0.045em] text-[var(--primary-strong)]">Choose a starting point.</h2></div>
+          <div className="flex flex-wrap gap-2"><TemplateLink label="Idea workshop" href="/board/new?template=workshop" /><TemplateLink label="Weekly planning" href="/board/new?template=planning" /><TemplateLink label="Lesson notes" href="/board/new?template=lesson" /></div>
         </div>
       </section>
 
       <section id="download" className="site-container flex flex-col gap-5 py-16 sm:flex-row sm:items-center sm:justify-between sm:py-20">
-        <div><p className="text-sm font-semibold text-[var(--accent)]">Prefer a desktop workspace?</p><h2 className="mt-2 text-3xl font-semibold tracking-[-0.04em] text-[var(--primary-strong)]">Your Windows app is here, too.</h2><p className="mt-3 text-sm leading-6 text-[var(--muted-ink)]">Open and save local .likhio boards across the browser and desktop prototypes.</p></div>
-        <Button asChild variant="accent"><Link href="/workspace">Open the browser workspace <ArrowDownRight size={16} aria-hidden="true" /></Link></Button>
+        <div className="max-w-[690px]"><p className="text-sm font-semibold text-[var(--accent)]">Browser first, desktop when you need it</p><h2 className="mt-2 text-3xl font-semibold tracking-[-0.045em] text-[var(--primary-strong)]">Your board can travel with you.</h2><p className="mt-3 text-sm leading-6 text-[var(--muted-ink)]">Export a .likhio file from the browser, then open it in the Likhio Windows app. This preview does not require an account.</p></div>
+        <Button asChild variant="primary" className="w-fit min-h-11"><Link href="/workspace">Open the browser workspace <ArrowRight size={15} aria-hidden="true" /></Link></Button>
       </section>
 
-      <footer className="border-t border-[var(--line)] bg-[#f7faf9] py-7">
-        <div className="site-container flex flex-col gap-4 text-xs text-[var(--quiet-ink)] sm:flex-row sm:items-center sm:justify-between"><BrandLogo compact /><span>Made for ideas that are still becoming.</span><Link href="/workspace" className="font-semibold text-[var(--primary)] hover:underline">Open your workspace</Link></div>
+      <footer className="border-t border-[var(--line)] bg-[var(--surface-soft)] py-6">
+        <div className="site-container flex flex-col gap-4 text-xs text-[var(--quiet-ink)] sm:flex-row sm:items-center sm:justify-between"><BrandLogo compact /><span>Write freely. Create effortlessly.</span><div className="flex flex-wrap gap-x-5 gap-y-2 font-semibold text-[var(--primary)]"><Link href="/auth/sign-in" className="hover:underline">Sign in</Link><Link href="/workspace" className="hover:underline">Open workspace</Link></div></div>
       </footer>
     </main>
   );
 }
 
 function Feature({ icon, title, description }: { icon: React.ReactNode; title: string; description: string }) {
-  return <article className="rounded-2xl border border-[var(--line)] bg-white p-5 sm:p-6"><div className="grid h-9 w-9 place-items-center rounded-xl bg-[var(--accent-soft)] text-[var(--primary)]">{icon}</div><h3 className="mt-4 font-semibold text-[var(--primary-strong)]">{title}</h3><p className="mt-2 text-sm leading-6 text-[var(--muted-ink)]">{description}</p></article>;
+  return <article className="interactive-card rounded-2xl border border-[var(--line)] bg-white p-5 sm:p-6"><div className="grid h-10 w-10 place-items-center rounded-xl bg-[var(--accent-soft)] text-[var(--primary)]">{icon}</div><h3 className="mt-4 font-semibold text-[var(--primary-strong)]">{title}</h3><p className="mt-2 text-sm leading-6 text-[var(--muted-ink)]">{description}</p></article>;
 }
 
 function TemplateLink({ label, href }: { label: string; href: string }) {
-  return <Link href={href} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[var(--line)] bg-white px-3.5 text-xs font-semibold text-[var(--primary)] transition-colors hover:border-[var(--accent)] hover:bg-[var(--accent-soft)]"><Sparkles size={14} aria-hidden="true" />{label}<ArrowRight size={13} aria-hidden="true" /></Link>;
+  return <Link href={href} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[var(--line)] bg-white px-3.5 text-xs font-semibold text-[var(--primary)] transition-[background-color,border-color] duration-150 hover:border-[var(--line-strong)] hover:bg-[var(--accent-soft)]"><Sparkles size={14} aria-hidden="true" />{label}<ArrowRight size={13} aria-hidden="true" /></Link>;
 }

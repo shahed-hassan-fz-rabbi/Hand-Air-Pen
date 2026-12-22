@@ -10,7 +10,7 @@ export function BrandLogo({ compact = false }: { compact?: boolean }) {
         width={compact ? 106 : 126}
         height={compact ? 42 : 50}
         priority
-        className="h-auto w-[106px] object-contain sm:w-[126px]"
+        className={`h-auto object-contain ${compact ? "w-[106px]" : "w-[126px]"}`}
       />
     </Link>
   );

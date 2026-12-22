@@ -402,19 +402,19 @@ export function BoardEditor() {
 
   return (
     <main data-board-theme={darkTheme ? "dark" : "light"} className={`board-shell fixed inset-0 flex min-h-[320px] flex-col overflow-hidden bg-white text-[var(--ink)] ${presentation ? "presentation-mode" : ""}`}>
-      {!presentation && <header className="relative z-20 flex h-[62px] shrink-0 items-center justify-between border-b border-[var(--line)] bg-white px-3 max-sm:h-[100px] max-sm:flex-col max-sm:items-stretch max-sm:justify-center max-sm:gap-1 max-sm:px-2 max-sm:py-1 sm:px-5">
+      {!presentation && <header className="relative z-20 flex h-16 shrink-0 items-center justify-between border-b border-[var(--line)] bg-white px-3 max-sm:h-[96px] max-sm:flex-col max-sm:items-stretch max-sm:justify-center max-sm:gap-1 max-sm:px-2 max-sm:py-1 sm:px-5">
         <div className="flex min-w-0 items-center gap-2 max-sm:w-full max-sm:justify-between max-sm:gap-1 sm:gap-4">
           <Link href="/workspace" aria-label="Back to workspace" className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-[var(--muted-ink)] hover:bg-[var(--accent-soft)] hover:text-[var(--primary)]"><ArrowLeft size={17} aria-hidden="true" /></Link>
           <BrandLogo compact />
           <span className="hidden h-7 w-px bg-[var(--line)] sm:block" />
-          <label className="min-w-0 flex-1 sm:flex-none"><span className="sr-only">Board title</span><input aria-label="Board title" value={board.title} onChange={(event) => updateTitle(event.target.value)} className="w-full max-w-[130px] truncate rounded-lg border border-transparent bg-transparent px-1 py-1.5 text-xs font-semibold text-[var(--primary-strong)] outline-none hover:border-[var(--line)] focus:border-[var(--accent)] sm:max-w-[230px] sm:px-2 sm:text-[15px]" /></label>
-          <span className="hidden items-center gap-1.5 text-[11px] text-[var(--quiet-ink)] lg:flex">{realtime.connection === "connected" ? <><UsersRound size={14} aria-hidden="true" /><span>Live · {realtime.collaboratorCount + 1}</span></> : <><Cloud size={14} aria-hidden="true" />{status}</>}{realtime.notice && <span title={realtime.notice} className="ml-1 text-amber-700">· sync notice</span>}</span>
+          <label className="min-w-0 flex-1 sm:flex-none"><span className="sr-only">Board title</span><input name="boardTitle" aria-label="Board title" value={board.title} onChange={(event) => updateTitle(event.target.value)} className="w-full max-w-[150px] truncate rounded-lg border border-transparent bg-transparent px-1 py-1.5 text-xs font-semibold text-[var(--primary-strong)] outline-none transition-[border-color,background-color] hover:border-[var(--line)] focus:border-[var(--accent)] focus:bg-[var(--surface-soft)] sm:max-w-[250px] sm:px-2 sm:text-[15px]" /></label>
+          <span className="hidden min-w-0 items-center gap-1.5 truncate text-[11px] text-[var(--quiet-ink)] lg:flex">{realtime.connection === "connected" ? <><UsersRound size={14} aria-hidden="true" /><span>Live · {realtime.collaboratorCount + 1}</span></> : <><Cloud size={14} aria-hidden="true" /><span className="max-w-[210px] truncate">{status}</span></>}{realtime.notice && <span title={realtime.notice} className="ml-1 shrink-0 text-amber-700">· sync notice</span>}</span>
         </div>
-        <div className="flex shrink-0 items-center gap-1.5 max-sm:w-full max-sm:justify-end sm:gap-2">
-          <div className="flex items-center gap-1"><Button variant="ghost" size="icon" aria-label="Undo" title="Undo (Ctrl+Z)" onClick={undo}><Undo2 size={17} /></Button><Button variant="ghost" size="icon" aria-label="Redo" title="Redo (Ctrl+Y)" onClick={redo}><Redo2 size={17} /></Button></div>
+        <div className="flex shrink-0 items-center gap-1.5 max-sm:w-full max-sm:justify-end max-sm:overflow-x-auto max-sm:scrollbar-none sm:gap-2">
+          <div className="flex shrink-0 items-center gap-0.5"><Button variant="ghost" size="icon" aria-label="Undo" title="Undo (Ctrl+Z)" onClick={undo}><Undo2 size={17} aria-hidden="true" /></Button><Button variant="ghost" size="icon" aria-label="Redo" title="Redo (Ctrl+Y)" onClick={redo}><Redo2 size={17} aria-hidden="true" /></Button></div>
           <AirWritingControl canvasRef={canvasRef} sensitivity={sensitivity} onSensitivityChange={setSensitivity} />
           <details className="relative">
-            <summary className="flex h-9 list-none items-center gap-1.5 rounded-xl border border-[var(--line)] px-3 text-xs font-semibold text-[var(--primary)] hover:bg-[var(--accent-soft)]"><Download size={14} aria-hidden="true" /><span className="hidden sm:inline">Export</span></summary>
+            <summary aria-label="Board file actions" title="Board file actions" className="flex h-10 list-none items-center gap-1.5 rounded-xl border border-[var(--line)] px-2.5 text-xs font-semibold text-[var(--primary)] transition-colors hover:bg-[var(--accent-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] sm:px-3"><Download size={15} aria-hidden="true" /><span className="hidden sm:inline">Export</span></summary>
             <div className="panel-float absolute right-0 top-11 z-30 w-48 rounded-xl border border-[var(--line)] bg-white p-1.5">
               <button onClick={exportBoard} className="flex min-h-10 w-full items-center gap-2 rounded-lg px-3 text-left text-xs font-medium hover:bg-[var(--accent-soft)]"><Save size={15} />Download .likhio</button>
               <button onClick={exportPng} className="flex min-h-10 w-full items-center gap-2 rounded-lg px-3 text-left text-xs font-medium hover:bg-[var(--accent-soft)]"><Download size={15} />Export canvas as PNG</button>
@@ -422,8 +422,8 @@ export function BoardEditor() {
             </div>
           </details>
           <input ref={importRef} className="sr-only" type="file" accept=".likhio,.json,application/json" aria-label="Import a Likhio project" onChange={(event) => void importFile(event.target.files?.[0])} />
-          <Button variant="ghost" size="icon" aria-label={darkTheme ? "Use light interface" : "Use dark interface"} title={darkTheme ? "Use light interface" : "Use dark interface"} onClick={toggleBoardTheme}>{darkTheme ? <Sun size={16} /> : <Moon size={16} />}</Button>
-          <Button variant="secondary" size="icon" aria-label="Presentation mode" title="Presentation mode" onClick={() => void togglePresentation()}><Maximize size={16} /></Button>
+          <Button variant="ghost" size="icon" aria-label={darkTheme ? "Use light interface" : "Use dark interface"} title={darkTheme ? "Use light interface" : "Use dark interface"} onClick={toggleBoardTheme}>{darkTheme ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />}</Button>
+          <Button variant="secondary" size="icon" aria-label="Presentation mode" title="Presentation mode" onClick={() => void togglePresentation()}><Maximize size={16} aria-hidden="true" /></Button>
         </div>
       </header>}
 
@@ -432,10 +432,12 @@ export function BoardEditor() {
 
         {!presentation && <>
           <div className="panel-float absolute left-4 top-4 z-10 flex flex-col gap-1 rounded-2xl border border-[var(--line)] bg-white/95 p-1.5 max-sm:left-1/2 max-sm:top-2 max-sm:max-w-[calc(100vw-24px)] max-sm:-translate-x-1/2 max-sm:flex-row max-sm:overflow-x-auto max-sm:scrollbar-none md:left-5 md:top-5 md:p-2" role="toolbar" aria-label="Whiteboard tools">
-            {TOOLBAR.map(({ id, label, shortcut, icon: Icon }, index) => <button key={id} onClick={() => setTool(id)} aria-pressed={tool === id} aria-label={`${label}${shortcut ? `, ${shortcut}` : ""}`} title={`${label}${shortcut ? ` · ${shortcut}` : ""}`} className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl transition-colors max-sm:h-9 max-sm:w-9 md:h-11 md:w-11 ${tool === id ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "text-[var(--muted-ink)] hover:bg-[#f5f9f8] hover:text-[var(--primary)]"}`}>
+            {TOOLBAR.map(({ id, label, shortcut, icon: Icon }, index) => {
+              return <button key={id} onClick={() => setTool(id)} aria-pressed={tool === id} aria-label={`${label}${shortcut ? `, ${shortcut}` : ""}`} title={`${label}${shortcut ? ` · ${shortcut}` : ""}`} className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl transition-colors max-sm:h-11 max-sm:w-11 md:h-11 md:w-11 ${tool === id ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "text-[var(--muted-ink)] hover:bg-[var(--surface-soft)] hover:text-[var(--primary)]"}`}>
               <Icon size={18} strokeWidth={1.9} aria-hidden="true" />
               {index === 1 && <span className="sr-only">Hold Space while dragging to pan</span>}
-            </button>)}
+            </button>;
+            })}
           </div>
 
           <div className="panel-float absolute bottom-3 left-1/2 z-10 flex max-w-[calc(100vw-24px)] -translate-x-1/2 items-center gap-2 overflow-x-auto rounded-2xl border border-[var(--line)] bg-white/95 px-2 py-2 scrollbar-none sm:bottom-5 sm:gap-3 sm:px-4">

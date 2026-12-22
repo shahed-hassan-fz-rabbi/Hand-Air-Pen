@@ -6,11 +6,11 @@ Status is based on the checked-in code, not the product brief. **Implemented** m
 
 | Product area | Feature | Status | Current implementation / gap |
 | --- | --- | --- | --- |
-| Public website | Branded responsive homepage | Partial | Likhio homepage and product entry points exist; full public site pages/content are not built. |
+| Public website | Branded responsive homepage | Partial | Responsive Likhio homepage now has a clear local-first board preview and compact tablet navigation; full public site pages/content are not built. |
 | Public website | Interactive live Air Writing demo | Planned | Air Writing works inside the browser board after explicit camera activation; no homepage demo flow. |
 | Public website | Templates, education, pricing, downloads, tutorials, FAQ, contact, and legal pages | Planned | Not present as complete public pages. |
 | Browser workspace | Guest use without signup | Implemented | Temporary boards work locally in the current browser without an account. |
-| Browser workspace | Recent, starred, search, and trash views | Partial | IndexedDB dashboard supports local boards, search, favorites, and trash; signed-in users can also list cloud boards. Team scopes and cloud trash/star controls are not in the UI. |
+| Browser workspace | Recent, starred, search, and trash views | Partial | IndexedDB dashboard supports local boards, search, favorites, and trash with responsive navigation and visible board actions; signed-in users can also list cloud boards. Team scopes and cloud trash/star controls are not in the UI. |
 | Browser workspace | Email/password auth and Google sign-in flow | Partial | SSR cookie setup, signup, signin, recovery, callback, and OAuth initiation exist. Local email tests are possible; hosted Google credentials and delivery are unconfigured. |
 | Browser workspace | Teams, folders, sharing roles, subscriptions | Partial | Role and account tables/policies exist. Team management, invite UI/delivery, folders, billing, and subscription UI are absent. |
 | Browser canvas | Cloud board import and optimistic snapshot autosave | Partial | Signed-in boards can be imported idempotently and snapshot saves preserve offline copies. Conflict UX is conservative; offline Yjs replay and robust recovery/merge are not wired. |

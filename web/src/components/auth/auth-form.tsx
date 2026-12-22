@@ -83,30 +83,30 @@ export function AuthForm({ mode, configured, nextPath = "/account", notice }: { 
 
   return (
     <div>
-      <h1 className="text-2xl font-semibold tracking-[-0.04em] text-[var(--primary-strong)]">{detail.title}</h1>
+      <h1 className="page-heading text-2xl font-semibold text-[var(--primary-strong)] sm:text-[28px]">{detail.title}</h1>
       <p className="mt-2 text-sm leading-6 text-[var(--muted-ink)]">{detail.description}</p>
 
       {!configured && <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950" role="status">Cloud account setup is not connected yet. Guest boards continue to work. Configure the Supabase URL and publishable key to enable account actions.</div>}
       {message && <div className="mt-5 rounded-xl border border-[var(--line)] bg-[var(--accent-soft)] px-4 py-3 text-sm leading-6 text-[var(--primary-strong)]" role="status">{message}</div>}
       {error && <div className="mt-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm leading-6 text-rose-900" role="alert">{error}</div>}
 
-      {mode === "sign-in" && <Button type="button" variant="secondary" className="mt-6 w-full" disabled={!configured || busy} onClick={() => void signInWithGoogle()}><Globe2 size={16} />Continue with Google</Button>}
+      {mode === "sign-in" && <Button type="button" variant="secondary" className="mt-6 w-full" disabled={!configured || busy} onClick={() => void signInWithGoogle()}><Globe2 size={16} aria-hidden="true" />Continue with Google</Button>}
 
       <form className="mt-6 space-y-4" onSubmit={(event) => void submit(event)}>
-        {mode === "sign-up" && <label className="block text-xs font-semibold text-[var(--primary)]">Your name<input autoComplete="name" maxLength={100} required value={name} onChange={(event) => setName(event.target.value)} className="mt-1.5 h-11 w-full rounded-xl border border-[var(--line)] bg-white px-3 text-sm font-normal text-[var(--ink)] outline-none focus:border-[var(--accent)]" /></label>}
-        {mode !== "reset-password" && <label className="block text-xs font-semibold text-[var(--primary)]">Email address<input autoComplete="email" type="email" required value={email} onChange={(event) => setEmail(event.target.value)} className="mt-1.5 h-11 w-full rounded-xl border border-[var(--line)] bg-white px-3 text-sm font-normal text-[var(--ink)] outline-none focus:border-[var(--accent)]" /></label>}
-        {(mode === "sign-in" || mode === "sign-up" || mode === "reset-password") && <label className="block text-xs font-semibold text-[var(--primary)]">{mode === "reset-password" ? "New password" : "Password"}<input autoComplete={mode === "sign-in" ? "current-password" : "new-password"} type="password" minLength={8} required value={password} onChange={(event) => setPassword(event.target.value)} className="mt-1.5 h-11 w-full rounded-xl border border-[var(--line)] bg-white px-3 text-sm font-normal text-[var(--ink)] outline-none focus:border-[var(--accent)]" /></label>}
-        <Button type="submit" variant="primary" className="w-full" disabled={!configured || busy}>{busy ? "Working…" : detail.action}<ArrowRight size={15} /></Button>
+        {mode === "sign-up" && <label className="block text-xs font-semibold text-[var(--primary)]">Your name<input name="name" autoComplete="name" maxLength={100} required value={name} onChange={(event) => setName(event.target.value)} className="mt-1.5 h-11 w-full rounded-xl border border-[var(--line)] bg-white px-3 text-sm font-normal text-[var(--ink)] outline-none transition-[border-color,box-shadow] focus:border-[var(--accent)] focus:shadow-[0_0_0_3px_rgba(38,156,147,.12)]" /></label>}
+        {mode !== "reset-password" && <label className="block text-xs font-semibold text-[var(--primary)]">Email address<input name="email" autoComplete="email" spellCheck={false} type="email" required value={email} onChange={(event) => setEmail(event.target.value)} className="mt-1.5 h-11 w-full rounded-xl border border-[var(--line)] bg-white px-3 text-sm font-normal text-[var(--ink)] outline-none transition-[border-color,box-shadow] focus:border-[var(--accent)] focus:shadow-[0_0_0_3px_rgba(38,156,147,.12)]" /></label>}
+        {(mode === "sign-in" || mode === "sign-up" || mode === "reset-password") && <label className="block text-xs font-semibold text-[var(--primary)]">{mode === "reset-password" ? "New password" : "Password"}<input name="password" autoComplete={mode === "sign-in" ? "current-password" : "new-password"} type="password" minLength={8} required value={password} onChange={(event) => setPassword(event.target.value)} className="mt-1.5 h-11 w-full rounded-xl border border-[var(--line)] bg-white px-3 text-sm font-normal text-[var(--ink)] outline-none transition-[border-color,box-shadow] focus:border-[var(--accent)] focus:shadow-[0_0_0_3px_rgba(38,156,147,.12)]" /></label>}
+        <Button type="submit" variant="primary" className="w-full min-h-11" disabled={!configured || busy}>{busy ? "Working…" : detail.action}<ArrowRight size={15} aria-hidden="true" /></Button>
       </form>
 
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 text-xs text-[var(--muted-ink)]">
+      <div className="mt-5 grid grid-cols-2 items-center gap-x-3 gap-y-3 text-xs text-[var(--muted-ink)]">
         {mode === "sign-in" && <><Link className="font-semibold text-[var(--primary)] hover:underline" href="/auth/forgot-password">Forgot password?</Link><Link className="font-semibold text-[var(--primary)] hover:underline" href="/auth/sign-up">Create an account</Link></>}
         {mode === "sign-up" && <Link className="font-semibold text-[var(--primary)] hover:underline" href="/auth/sign-in">Already have an account? Sign in</Link>}
         {(mode === "forgot-password" || mode === "reset-password") && <Link className="font-semibold text-[var(--primary)] hover:underline" href="/auth/sign-in"><KeyRound className="mr-1 inline" size={13} />Back to sign in</Link>}
         {mode !== "reset-password" && <Link className="font-semibold text-[var(--primary)] hover:underline" href="/board/new">Try as a guest</Link>}
       </div>
-      {mode === "sign-up" && <p className="mt-5 text-[11px] leading-5 text-[var(--quiet-ink)]">By creating an account, you agree to use the service under the published terms and privacy notice when those pages are available.</p>}
-      {mode === "forgot-password" && <div className="mt-5 flex items-center gap-2 text-[11px] text-[var(--quiet-ink)]"><Mail size={14} />We never confirm whether an email address has an account.</div>}
+      {mode === "sign-up" && <p className="mt-5 text-[11px] leading-5 text-[var(--quiet-ink)]">Your guest boards remain available on this device. You can import them to your account later.</p>}
+      {mode === "forgot-password" && <div className="mt-5 flex items-center gap-2 text-[11px] leading-5 text-[var(--quiet-ink)]"><Mail size={14} aria-hidden="true" />For privacy, we don’t reveal whether an email has an account.</div>}
     </div>
   );
 }
