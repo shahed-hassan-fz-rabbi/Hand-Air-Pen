@@ -3,7 +3,7 @@
 # Unreleased — Professional refinement
 
 - Add shared marketing navigation and dedicated Features, Solutions, Education, Templates, Pricing, Download, About, Contact, and Help Center pages. Mark paid plans, public installer downloads, and customer support as unavailable until their services are configured.
-- Add an authenticated team workspace management screen with atomic creation, manager-only renaming, accepted-member counts, and local RLS tests. Invite delivery and role editing remain unavailable.
+- Add team workspace management with atomic creation, manager-only renaming, accepted-member counts, and local RLS tests. Managers can create/revoke email-locked, seven-day invite links for editor/commenter/viewer roles; automatic email delivery and member-role editing remain unavailable.
 - Refine the responsive homepage, dashboard, account/auth screens, and whiteboard shell with shared spacing, typography, focus, hover, and button states; collapse homepage navigation at tablet widths and clarify local-first preview behavior.
 - Add a local Supabase SaaS foundation with profile/workspace/board/version/access tables, private storage policies, and private Realtime authorization rules.
 - Add SSR email/password authentication, password recovery, Google OAuth initiation, account profile settings, typed account deletion, and idempotent import of local `.likhio` boards.

@@ -117,7 +117,7 @@ const questions = [
   { q: "Where are guest boards stored?", a: "Guest boards are saved in this browser on this device. Clearing browser storage can remove them, so export important work regularly." },
   { q: "Does Air Writing upload video?", a: "No. The browser requests camera access only after you start Air Writing. Frames are processed locally and are not uploaded by default." },
   { q: "Can I open a browser board in the Windows app?", a: "The browser and Windows prototype can import and export the shared `.likhio` file. Automatic account sync between them is still in development." },
-  { q: "Can I buy a plan or invite my team?", a: "Not yet. Paid subscriptions, team invitations, and complete cloud-sharing controls are not available." },
+  { q: "Can I buy a plan or invite my team?", a: "Paid subscriptions are not available yet. Signed-in workspace managers can create one-use team invitation links and share them privately; automatic email delivery and complete cloud-sharing controls are not available." },
   { q: "Where can I get the Windows installer?", a: "The existing installer is an unsigned local prototype. It is not published for public download while signing, licensing, and release checks remain open." },
 ];
 

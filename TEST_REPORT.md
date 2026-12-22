@@ -25,6 +25,13 @@
 - `npm test`: 13 tests passed. `npm run build`: passed and generated `/account/workspaces` plus all new marketing routes. Lint had 0 errors and 7 existing warnings.
 - No hosted backend, paid service, public installer, or customer support channel was used. The signed-in workspace-management UI remains unverified in a browser session.
 
+## Workspace invitation links — 2026-12-22
+
+- Applied `20261222020000_workspace_invitations.sql` to the existing local Supabase stack without resetting the database. `npm run db:lint` found no public-schema errors and `npm run db:test` passed all 26 pgTAP assertions.
+- SQL assertions cover manager authorization, invalid role/email rejection, random token issuance, hash-only persistence, invitation email matching, selected-role membership, single use, and privacy isolation.
+- `npm run typecheck`, `npm test` (13 tests), and `npm run build` passed. `npm run lint` exited with 0 errors and the same 7 board/canvas warnings.
+- The manager form and acceptance screen are connected in code, but no authenticated browser session was available to exercise them end to end. Automatic email delivery and hosted Supabase behavior remain unverified.
+
 ## SaaS infrastructure foundation — local verification
 
 - `cd web && npm run typecheck`: passed.

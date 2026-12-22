@@ -10,9 +10,9 @@ The web application is the primary product surface. The existing Windows desktop
 2. **Functional browser whiteboard — partial:** [x] Guest workspace, Canvas 2D ink/shapes/text/stickies, navigation, local save/history, export, multi-select/lasso, resize/rotate handles, copy/paste/duplicate, grouping, locking, layer order, and contextual actions. [ ] Smart guides, grid snapping, connectors, PDF import, robust crash recovery, and thousands-object profiling.
 3. **Browser AI Air Writing — partial:** [x] Local MediaPipe Tasks Vision worker, explicit camera start, adaptive filter, view-transform mapping, sensitivity presets, and local diagnostics panel. [ ] Physical browser/hardware validation, personal calibration, stronger gesture safeguards, and real handwriting tuning.
 4. **Marketing website — partial:** [x] Branded responsive homepage and Features, Solutions, Education, Templates, Pricing, Download, About, Contact, and Help Center routes linked to existing browser flows. [ ] Tutorials, legal content, approved pricing, public signed downloads, and a configured support channel.
-5. **Authentication and dashboard — partial:** [x] SSR sign in/up, email recovery, callback, profile editing, personal workspace schema, local-board import, cloud board listing, and team workspace create/rename with RLS-checked RPCs. [ ] Invite delivery, member-role UI, and complete cloud board controls.
+5. **Authentication and dashboard — partial:** [x] SSR sign in/up, email recovery, callback, profile editing, personal workspace schema, local-board import, cloud board listing, team workspace create/rename, and email-locked manual workspace invitations with RLS-checked RPCs. [ ] Automatic invite email, member-role UI, and complete cloud board controls.
 6. **Cloud board storage — partial:** [x] Private board/storage schema, RLS, optimistic snapshot RPC, and local-first sync. [ ] Robust conflict merge, cloud trash/star controls, backup/recovery, and hosted validation.
-7. **Real-time collaboration — partial:** [x] Private Realtime authorization, Yjs update transport, participant presence count, and version rows. [ ] Live cursors, invitation/share management, comments UI, and version restore.
+7. **Real-time collaboration — partial:** [x] Private Realtime authorization, Yjs update transport, participant presence count, version rows, and manual workspace invitation links. [ ] Live cursors, board share management, automatic invite delivery, comments UI, and version restore.
 8. **Windows desktop integration — partial:** [x] Desktop and browser import/export share `.likhio` JSON. [ ] Automatic cloud sync and offline conflict handling.
 9. **Subscription and admin — planned:** [ ] Billing, licensing, and operational controls after account and product requirements.
 10. **Production testing and deployment — planned:** [ ] Browser/device matrix, accessibility/privacy/security/license review, release pipeline, and monitoring.
@@ -30,7 +30,7 @@ The package remains a local-first prototype with an in-progress local SaaS found
 - [x] Add local Supabase Auth, profile/workspace/board schema, RLS, private Storage buckets, and Realtime permission policies.
 - [x] Add auth routes, personal account settings, idempotent guest-board import, and revision-checked cloud snapshot writes.
 - [x] Add Yjs Broadcast/presence transport for cloud boards.
-- [ ] Add live cursor rendering and complete invite, sharing, and collaboration user flows.
+- [ ] Add live cursor rendering, board sharing and comment flows, automatic invite delivery, and version restore.
 - [ ] Validate hosted Google, Resend, Vercel, security, backups, and production operations after credentials and approval are available.
 
 ## Milestone 1 — Infinite canvas and vector engine

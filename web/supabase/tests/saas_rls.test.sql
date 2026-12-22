@@ -1,6 +1,6 @@
 begin;
 
-select plan(15);
+select plan(26);
 
 insert into auth.users (
   instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -10,7 +10,7 @@ insert into auth.users (
   ('00000000-0000-0000-0000-000000000000', '10000000-0000-0000-0000-000000000001', 'authenticated', 'authenticated', 'rls-owner@example.test', crypt('test-password', gen_salt('bf')), now(), now(), now(), '{"provider":"email","providers":["email"]}', '{"full_name":"RLS Owner"}', false, false, false),
   ('00000000-0000-0000-0000-000000000000', '10000000-0000-0000-0000-000000000002', 'authenticated', 'authenticated', 'rls-other@example.test', crypt('test-password', gen_salt('bf')), now(), now(), now(), '{"provider":"email","providers":["email"]}', '{"full_name":"RLS Other"}', false, false, false);
 
-create temporary table likhio_test_state (key text primary key, uuid_value uuid);
+create temporary table likhio_test_state (key text primary key, uuid_value uuid, text_value text);
 grant all on table pg_temp.likhio_test_state to authenticated;
 
 set local role authenticated;
@@ -30,6 +30,16 @@ select lives_ok($$select public.rename_team_workspace((select uuid_value from pg
 select is((select name from public.workspaces where id = (select uuid_value from pg_temp.likhio_test_state where key = 'team')), 'Likhio Product', 'renamed team workspace persists');
 select throws_ok($$select public.create_team_workspace('   ')$$, '22023', 'Workspace name must contain 1 to 100 characters.', 'blank team workspace names are rejected');
 
+insert into pg_temp.likhio_test_state (key, text_value)
+select 'invite_token', public.create_workspace_invitation((select uuid_value from pg_temp.likhio_test_state where key = 'team'), 'rls-other@example.test', 'commenter');
+insert into pg_temp.likhio_test_state (key, text_value)
+select 'wrong_email_token', public.create_workspace_invitation((select uuid_value from pg_temp.likhio_test_state where key = 'team'), 'rls-third@example.test', 'viewer');
+select is(length((select text_value from pg_temp.likhio_test_state where key = 'invite_token')), 64, 'manager receives a strong one-time invitation token');
+select is((select token_hash from public.invitations where email = 'rls-other@example.test' and workspace_id = (select uuid_value from pg_temp.likhio_test_state where key = 'team')), encode(extensions.digest(convert_to((select text_value from pg_temp.likhio_test_state where key = 'invite_token'), 'UTF8'), 'sha256'), 'hex'), 'database stores only the invitation token hash');
+select ok((select expires_at > now() from public.invitations where email = 'rls-other@example.test' and workspace_id = (select uuid_value from pg_temp.likhio_test_state where key = 'team')), 'invitation expires after a limited lifetime');
+select throws_ok($$select public.create_workspace_invitation((select uuid_value from pg_temp.likhio_test_state where key = 'team'), 'rls-third@example.test', 'admin'::public.workspace_role)$$, '22023', 'Choose an editor, commenter, or viewer role.', 'admin role cannot be assigned by invitation');
+select throws_ok($$select public.create_workspace_invitation((select uuid_value from pg_temp.likhio_test_state where key = 'team'), 'not-an-email', 'viewer')$$, '22023', 'Enter a valid email address.', 'invalid email addresses are rejected');
+
 insert into pg_temp.likhio_test_state (key, uuid_value)
 select 'board', public.create_board_with_snapshot(
   (select id from public.workspaces where owner_id = auth.uid() and is_personal),
@@ -44,6 +54,16 @@ select is((select count(*)::integer from public.boards), 0, 'another signed-in u
 select is((select count(*)::integer from public.profiles), 1, 'profiles are isolated by row-level access rules');
 select is((select count(*)::integer from public.workspaces where id = (select uuid_value from pg_temp.likhio_test_state where key = 'team')), 0, 'unrelated accounts cannot read a private team workspace');
 select throws_ok($$select public.rename_team_workspace((select uuid_value from pg_temp.likhio_test_state where key = 'team'), 'Unauthorized')$$, '42501', 'Only workspace managers can rename team workspaces.', 'unrelated accounts cannot rename a private team workspace');
+select throws_ok($$select public.create_workspace_invitation((select uuid_value from pg_temp.likhio_test_state where key = 'team'), 'rls-third@example.test', 'viewer')$$, '42501', 'Only workspace managers can create invitations.', 'unrelated accounts cannot create team invitations');
+select is(public.accept_workspace_invitation((select text_value from pg_temp.likhio_test_state where key = 'invite_token')), (select uuid_value from pg_temp.likhio_test_state where key = 'team'), 'the invited email can accept its workspace invitation');
+select is((select role::text from public.workspace_members where workspace_id = (select uuid_value from pg_temp.likhio_test_state where key = 'team') and user_id = auth.uid()), 'commenter', 'invitation acceptance grants the selected role');
+select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000001', true);
+select set_config('request.jwt.claims', '{"sub":"10000000-0000-0000-0000-000000000001","role":"authenticated","email":"rls-owner@example.test","email_verified":true,"auth_time":1892150000,"app_metadata":{"provider":"email","providers":["email"]}}', true);
+select ok((select accepted_at is not null from public.invitations where email = 'rls-other@example.test' and workspace_id = (select uuid_value from pg_temp.likhio_test_state where key = 'team')), 'accepted invitation is marked as consumed');
+select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000002', true);
+select set_config('request.jwt.claims', '{"sub":"10000000-0000-0000-0000-000000000002","role":"authenticated","email":"rls-other@example.test","email_verified":true,"auth_time":1892150000,"app_metadata":{"provider":"email","providers":["email"]}}', true);
+select is(public.accept_workspace_invitation((select text_value from pg_temp.likhio_test_state where key = 'invite_token')), null::uuid, 'an accepted invitation token cannot be reused');
+select is(public.accept_workspace_invitation((select text_value from pg_temp.likhio_test_state where key = 'wrong_email_token')), null::uuid, 'a different email address cannot accept the invitation');
 
 select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000001', true);
 select set_config('request.jwt.claims', '{"sub":"10000000-0000-0000-0000-000000000001","role":"authenticated","email":"rls-owner@example.test","email_verified":true,"auth_time":1892150000,"app_metadata":{"provider":"email","providers":["email"]}}', true);

@@ -23,6 +23,12 @@
 - `npm run typecheck` and `npm run lint` passed; lint retains 7 existing warnings.
 - Added an authenticated workspace-management route to create and rename team workspaces. The additive local migration uses atomic creation and a manager-only rename RPC; schema lint, 15 pgTAP assertions, 13 browser unit tests, and the production build pass. No account-backed browser session was available to exercise the signed-in UI.
 
+## 2026-12-22 — Workspace invitation links
+
+- Added a manager-only RPC that issues a cryptographically random, seven-day invitation token and stores only its SHA-256 hash. New invitations replace an older unused invitation for the same email and workspace; admin role grants are excluded.
+- Added workspace invitation controls to create and revoke pending links, plus an acceptance route that requires a signed-in account with the invited email. The link is shown once to the manager for private manual sharing because hosted email delivery is not configured.
+- Added SQL checks for token hashing, role/email validation, account isolation, acceptance, and replay rejection. The local schema lint and 26 pgTAP assertions pass; the browser build includes `/invite/accept`. No account-backed UI session or live email delivery was tested.
+
 ## 2026-12-18 — SaaS infrastructure foundation
 
 - Added the first Supabase migration for profiles, personal/team workspaces, memberships, boards, version rows, board permissions, comments, invitations, private assets, account settings, and reserved billing records.

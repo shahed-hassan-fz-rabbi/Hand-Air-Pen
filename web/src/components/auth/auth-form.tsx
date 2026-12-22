@@ -100,8 +100,8 @@ export function AuthForm({ mode, configured, nextPath = "/account", notice }: { 
       </form>
 
       <div className="mt-5 grid grid-cols-2 items-center gap-x-3 gap-y-3 text-xs text-[var(--muted-ink)]">
-        {mode === "sign-in" && <><Link className="font-semibold text-[var(--primary)] hover:underline" href="/auth/forgot-password">Forgot password?</Link><Link className="font-semibold text-[var(--primary)] hover:underline" href="/auth/sign-up">Create an account</Link></>}
-        {mode === "sign-up" && <Link className="font-semibold text-[var(--primary)] hover:underline" href="/auth/sign-in">Already have an account? Sign in</Link>}
+        {mode === "sign-in" && <><Link className="font-semibold text-[var(--primary)] hover:underline" href="/auth/forgot-password">Forgot password?</Link><Link className="font-semibold text-[var(--primary)] hover:underline" href={`/auth/sign-up?next=${encodeURIComponent(nextPath)}`}>Create an account</Link></>}
+        {mode === "sign-up" && <Link className="font-semibold text-[var(--primary)] hover:underline" href={`/auth/sign-in?next=${encodeURIComponent(nextPath)}`}>Already have an account? Sign in</Link>}
         {(mode === "forgot-password" || mode === "reset-password") && <Link className="font-semibold text-[var(--primary)] hover:underline" href="/auth/sign-in"><KeyRound className="mr-1 inline" size={13} />Back to sign in</Link>}
         {mode !== "reset-password" && <Link className="font-semibold text-[var(--primary)] hover:underline" href="/board/new">Try as a guest</Link>}
       </div>
