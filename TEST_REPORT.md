@@ -9,6 +9,13 @@
 - Reviewed the production site in a browser at explicit 320×780, 375×844, 768×1024, and 1440×900 viewports. Home, workspace, and sign-in were checked at all four widths; the board was checked at 375 and 1440px. No document-level horizontal overflow appeared. The tablet homepage uses a compact menu; the board tool rail intentionally scrolls horizontally on phone widths.
 - Visual captures were inspected in the live browser. Camera activation, hosted sign-in, and cloud collaboration were not tested in this UI-only pass.
 
+## Responsive follow-up — 2026-12-22
+
+- Rechecked `/`, `/workspace`, `/auth/sign-in`, `/auth/sign-up`, `/auth/forgot-password`, and `/auth/reset-password` at 280×720, 320×780, 375×812, 430×932, 640×360, 768×1024, 900×768, 1023×768, 1024×768, 1280×800, and 1440×900. No document-level horizontal overflow appeared.
+- Inspected the board at 280×360, 320×640, 640×360, tablet, and desktop widths. All ten tools are visible on phone widths; the short-height rail supports horizontal swipe. The Air Writing settings and board-paper popovers fit, and the text and context menus are height constrained.
+- `cd web && npm run typecheck`: passed; `npm test`: 13 tests passed; `npm run lint`: 0 errors, 7 existing warnings; `npm run build`: passed.
+- The real-camera path, hosted authentication, and cloud collaboration were not exercised. Camera access was not requested.
+
 ## SaaS infrastructure foundation — local verification
 
 - `cd web && npm run typecheck`: passed.

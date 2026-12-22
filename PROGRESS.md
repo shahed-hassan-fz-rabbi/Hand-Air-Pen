@@ -8,6 +8,13 @@
 - Verified `npm run typecheck`, `npm test` (13 tests), `npm run lint` (0 errors; 7 existing board/canvas warnings), and `npm run build`.
 - Live browser screenshots were reviewed at phone, tablet, and desktop widths. Physical webcam behavior, hosted auth, and real-time cloud collaboration were not part of this visual pass.
 
+## 2026-12-22 — Responsive follow-up
+
+- Rechecked the homepage, workspace, and all sign-in/recovery routes at 280×720, 320×780, 375×812, 430×932, 640×360, 768×1024, 900×768, 1023×768, 1024×768, 1280×800, and 1440×900; no document-level horizontal overflow appeared. The whiteboard was also inspected at 280×360.
+- Kept all phone-width canvas tools visible in two rows, switched the rail to a swipeable row on short screens, and compacted the board header through tablet widths. Made export, paper, Air Writing, selection, context-menu, and text-edit surfaces fit or scroll within short viewports.
+- Visually verified the Air Writing and paper settings at 320×640 and 280×360. Browser camera access was not requested.
+- `npm run typecheck`, `npm test` (13 tests), and `npm run build` passed. `npm run lint` exited with 0 errors and 7 existing board/canvas warnings.
+
 ## 2026-12-18 — SaaS infrastructure foundation
 
 - Added the first Supabase migration for profiles, personal/team workspaces, memberships, boards, version rows, board permissions, comments, invitations, private assets, account settings, and reserved billing records.

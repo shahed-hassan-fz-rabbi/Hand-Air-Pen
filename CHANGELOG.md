@@ -14,6 +14,7 @@
 - Preserve optional rotation, lock, group, and layer metadata in shared `.likhio` documents; test a shared browser fixture through desktop round-trip.
 - Add browser Air Writing sensitivity presets and an opt-in local diagnostics panel.
 - Refine responsive homepage/workspace/board layouts, mobile tool docks, theme and paper controls, and fix first-paint recovery after React Strict Mode cleanup.
+- Wrap the complete phone whiteboard tool set, keep short-height controls reachable, and constrain board settings, context menus, and text editing to the viewport; reflow board actions through tablet widths.
 - Allow an explicit `LIKHIO_BUILD_PYTHON` interpreter for reproducible Windows builds when `.venv` uses a different Python ABI.
 
 ## 0.2.0 — Likhio Board prototype

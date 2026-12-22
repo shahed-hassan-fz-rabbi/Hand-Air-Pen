@@ -88,6 +88,7 @@ h1, h2, h3 { text-wrap: balance; }
 .panel-float { box-shadow: var(--shadow-float); }
 .card-shadow { box-shadow: var(--shadow-card); }
 .workspace-canvas { touch-action: none; }
+.board-tools { overscroll-behavior: contain; }
 .scrollbar-none { scrollbar-width: none; }
 .scrollbar-none::-webkit-scrollbar { display: none; }
 .board-shell[data-board-theme="dark"] {
@@ -134,6 +135,31 @@ h1, h2, h3 { text-wrap: balance; }
 }
 @media (max-width: 420px) {
   .site-container { padding-inline: 14px; }
+}
+@media (max-height: 520px) {
+  .board-header-actions {
+    flex-wrap: nowrap !important;
+    justify-content: flex-start !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    scrollbar-width: none;
+    overscroll-behavior: contain;
+  }
+  .board-header-actions::-webkit-scrollbar { display: none; }
+  .board-shell .board-tools {
+    top: 4px;
+    left: 50%;
+    width: calc(100vw - 24px);
+    max-width: calc(100vw - 24px);
+    translate: -50% 0;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+  }
+  .board-shell .board-tools::-webkit-scrollbar { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

@@ -33,6 +33,7 @@ These host-specific synthetic figures exclude realistic mixtures of text, notes,
 ## Browser
 
 - Optimized Next.js 16.5.3 production build passed for `/`, `/workspace`, and `/board/[id]`.
+- Responsive UI checks covered 280px through 1440px viewports, including 640×360 and 280×360. No browser memory or frame-time benchmark was run for this layout pass.
 - `npm audit --audit-level=low` reported zero vulnerabilities.
 - Browser memory, frame time, and 1,000+ object performance were not measured in this refinement.
 
