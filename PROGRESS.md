@@ -29,6 +29,12 @@
 - Added workspace invitation controls to create and revoke pending links, plus an acceptance route that requires a signed-in account with the invited email. The link is shown once to the manager for private manual sharing because hosted email delivery is not configured.
 - Added SQL checks for token hashing, role/email validation, account isolation, acceptance, and replay rejection. The local schema lint and 26 pgTAP assertions pass; the browser build includes `/invite/accept`. No account-backed UI session or live email delivery was tested.
 
+## 2026-12-22 — Workspace role controls and write hardening
+
+- Removed direct authenticated insert/update/delete privileges on workspace and membership rows and direct insert/update on invitations. Workspace creation, rename, invitation, acceptance, and role changes now use checked RPC paths; manager invite revocation still uses its RLS-checked delete policy.
+- Added role controls for accepted members. Owners can promote/demote admins and set member roles; admins can manage editor/commenter/viewer roles but cannot alter an owner, promote an admin, or change their own membership role.
+- Added local SQL assertions for direct privilege revocation and role boundaries. `npm run db:test` passes all 38 pgTAP assertions. Authenticated browser interaction still needs a configured account-backed session.
+
 ## 2026-12-18 — SaaS infrastructure foundation
 
 - Added the first Supabase migration for profiles, personal/team workspaces, memberships, boards, version rows, board permissions, comments, invitations, private assets, account settings, and reserved billing records.

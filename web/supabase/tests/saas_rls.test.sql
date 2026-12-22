@@ -1,6 +1,6 @@
 begin;
 
-select plan(26);
+select plan(38);
 
 insert into auth.users (
   instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -21,6 +21,14 @@ select set_config('request.jwt.claims', '{"sub":"10000000-0000-0000-0000-0000000
 select is((select count(*)::integer from public.profiles where id = auth.uid()), 1, 'a signed-in user can read only their own profile');
 select is((select role::text from public.workspace_members where user_id = auth.uid() and accepted_at is not null), 'owner', 'new account gets an accepted personal workspace owner membership');
 select ok(public.can_manage_workspace((select id from public.workspaces where owner_id = auth.uid() and is_personal)), 'workspace owner passes the board creation permission check');
+select ok(not has_table_privilege('authenticated', 'public.workspaces', 'INSERT'), 'workspace creation must use the owner-checking RPC');
+select ok(not has_table_privilege('authenticated', 'public.workspaces', 'UPDATE'), 'workspace ownership cannot be changed through direct row updates');
+select ok(not has_table_privilege('authenticated', 'public.workspaces', 'DELETE'), 'workspace deletion cannot bypass its managed flow');
+select ok(not has_table_privilege('authenticated', 'public.workspace_members', 'INSERT'), 'members cannot be added with a direct role assignment');
+select ok(not has_table_privilege('authenticated', 'public.workspace_members', 'UPDATE'), 'member roles cannot be escalated through direct row updates');
+select ok(not has_table_privilege('authenticated', 'public.workspace_members', 'DELETE'), 'members cannot be removed outside a checked flow');
+select ok(not has_table_privilege('authenticated', 'public.invitations', 'INSERT'), 'invitation roles cannot bypass the token-issuing RPC');
+select ok(not has_table_privilege('authenticated', 'public.invitations', 'UPDATE'), 'invitation role and identity cannot be changed directly');
 
 insert into pg_temp.likhio_test_state (key, uuid_value)
 select 'team', public.create_team_workspace('Likhio Studio');
@@ -60,8 +68,12 @@ select is((select role::text from public.workspace_members where workspace_id = 
 select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000001', true);
 select set_config('request.jwt.claims', '{"sub":"10000000-0000-0000-0000-000000000001","role":"authenticated","email":"rls-owner@example.test","email_verified":true,"auth_time":1892150000,"app_metadata":{"provider":"email","providers":["email"]}}', true);
 select ok((select accepted_at is not null from public.invitations where email = 'rls-other@example.test' and workspace_id = (select uuid_value from pg_temp.likhio_test_state where key = 'team')), 'accepted invitation is marked as consumed');
+select lives_ok($$select public.set_workspace_member_role((select uuid_value from pg_temp.likhio_test_state where key = 'team'), '10000000-0000-0000-0000-000000000002', 'admin')$$, 'workspace owner can promote another accepted member to admin');
+select is((select role::text from public.workspace_members where workspace_id = (select uuid_value from pg_temp.likhio_test_state where key = 'team') and user_id = '10000000-0000-0000-0000-000000000002'), 'admin', 'owner role change is persisted through the checked RPC');
 select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000002', true);
 select set_config('request.jwt.claims', '{"sub":"10000000-0000-0000-0000-000000000002","role":"authenticated","email":"rls-other@example.test","email_verified":true,"auth_time":1892150000,"app_metadata":{"provider":"email","providers":["email"]}}', true);
+select throws_ok($$select public.set_workspace_member_role((select uuid_value from pg_temp.likhio_test_state where key = 'team'), auth.uid(), 'viewer')$$, '42501', 'Managers cannot change their own role.', 'admin cannot rewrite their own membership role');
+select throws_ok($$select public.set_workspace_member_role((select uuid_value from pg_temp.likhio_test_state where key = 'team'), '10000000-0000-0000-0000-000000000001', 'viewer')$$, '42501', 'Workspace owner role cannot be changed here.', 'admin cannot demote the workspace owner');
 select is(public.accept_workspace_invitation((select text_value from pg_temp.likhio_test_state where key = 'invite_token')), null::uuid, 'an accepted invitation token cannot be reused');
 select is(public.accept_workspace_invitation((select text_value from pg_temp.likhio_test_state where key = 'wrong_email_token')), null::uuid, 'a different email address cannot accept the invitation');
 

@@ -32,6 +32,13 @@
 - `npm run typecheck`, `npm test` (13 tests), and `npm run build` passed. `npm run lint` exited with 0 errors and the same 7 board/canvas warnings.
 - The manager form and acceptance screen are connected in code, but no authenticated browser session was available to exercise them end to end. Automatic email delivery and hosted Supabase behavior remain unverified.
 
+## Workspace role security — 2026-12-22
+
+- Applied `20261222030000_workspace_role_security.sql` to the local Supabase stack. It removes direct authenticated writes to workspace/member rows and direct invitation insert/update, then adds a checked role-management RPC.
+- Owners can manage admin and lower roles; admins can manage only editor/commenter/viewer roles. Owner roles and self-role changes are rejected. `npm run db:test` passed all 38 pgTAP assertions, including direct privilege revocation and role-boundary checks.
+- `npm run db:lint` found no public-schema errors; `npm run typecheck`, `npm test` (13 tests), and the optimized production build passed. `npm run lint` exited with 0 errors and the same 7 existing board/canvas warnings.
+- The browser UI now lists accepted workspace members and exposes role controls according to the signed-in user's authority. No account-backed browser interaction or hosted authorization test was available.
+
 ## SaaS infrastructure foundation — local verification
 
 - `cd web && npm run typecheck`: passed.

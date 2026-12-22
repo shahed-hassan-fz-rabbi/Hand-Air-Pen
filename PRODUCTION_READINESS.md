@@ -1,6 +1,6 @@
 # Likhio commercial production readiness
 
-This checklist reflects the current working tree, based on `00f65cb`, on 2026-12-22. It is a working status record, not a release claim. “Production verified” means validated against hosted services and representative user hardware; none of the SaaS phases currently meet that bar.
+This checklist reflects the current working tree, based on `1beec12`, on 2026-12-22. It is a working status record, not a release claim. “Production verified” means validated against hosted services and representative user hardware; none of the SaaS phases currently meet that bar.
 
 ## Status key
 
@@ -18,19 +18,19 @@ Likhio is a local-first prototype with a partial browser product, a Windows prot
 ## Phase 1 — Frontend
 
 - **Completed:** Responsive homepage, guest workspace, browser whiteboard, sign-in/sign-up, password recovery, account profile settings, local marketing routes, team workspace creation/renaming, and membership counts.
-- **In progress:** Marketing content now documents the actual local product; templates link to three working local starters. Managers can create/revoke email-locked, one-use workspace invitation links, and invitees can accept after signing in. The authenticated UI has not been exercised with a real account-backed browser session.
-- **Remaining:** Workspace management still needs automatic invite delivery, member-role editing, and team board controls. Also pending: cloud board management, notifications, subscription UI, full template library, tutorial content, and legal pages.
+- **In progress:** Marketing content now documents the actual local product; templates link to three working local starters. Managers can create/revoke email-locked, one-use workspace invitation links; owners/admins can change permitted member roles. The authenticated UI has not been exercised with a real account-backed browser session.
+- **Remaining:** Workspace management still needs automatic invite delivery, member removal/owner transfer, and team board controls. Also pending: cloud board management, notifications, subscription UI, full template library, tutorial content, and legal pages.
 - **Blocked:** Public download hosting and customer contact destination are not configured. Paid plans have no approved commercial terms or service.
 - **Tested:** Browser typecheck, 13 unit tests, lint (0 errors, 7 existing warnings), 9 new marketing routes at 375px, mobile navigation at 320px, desktop feature page at 1280px, and production build. Authenticated workspace UI still needs account-backed browser testing.
 - **Production verified:** No deployed website or external account flow.
 
 ## Phase 2 — Backend
 
-- **Completed:** Additive Supabase migrations define profiles, personal/team workspaces, membership roles, boards, versions, board permissions, private assets, invitations, subscriptions, and notifications. Row-level security, atomic team-workspace creation, manager-only rename, token-hashed invitation creation, email-checked one-use acceptance, storage policies, revision-checked board writes, and Yjs transport scaffolding exist.
-- **In progress:** Email/password auth, recovery/callback routes, account profile edits, guest-board import, cloud board listing and snapshot writes when local Supabase is configured; authenticated invite UI is wired to local RPCs.
-- **Remaining:** Hosted configuration, email verification/delivery, Google provider setup and end-to-end auth testing, member-role management, upload workflows, notification workflows, cloud trash/star controls, backup/restore runbooks and drills, conflict recovery, and production security review.
+- **Completed:** Additive Supabase migrations define profiles, personal/team workspaces, membership roles, boards, versions, board permissions, private assets, invitations, subscriptions, and notifications. Row-level security, atomic team-workspace creation, manager-only rename, token-hashed invitation creation, email-checked one-use acceptance, checked role changes, restricted direct table writes, storage policies, revision-checked board writes, and Yjs transport scaffolding exist.
+- **In progress:** Email/password auth, recovery/callback routes, account profile edits, guest-board import, cloud board listing and snapshot writes when local Supabase is configured; authenticated invite and role controls are wired to local RPCs.
+- **Remaining:** Hosted configuration, email verification/delivery, Google provider setup and end-to-end auth testing, member removal/owner transfer, upload workflows, notification workflows, cloud trash/star controls, backup/restore runbooks and drills, conflict recovery, and production security review.
 - **Blocked — exact configuration needed:** Hosted Supabase project URL and publishable key; Google OAuth client ID/secret in Supabase Auth; a verified email sender/domain and SMTP or Resend credentials; production redirect URLs. Never commit service-role or provider secrets.
-- **Tested:** Local migrations, public-schema lint, and 26 pgTAP assertions, including invitation token hashing, role bounds, isolation, email matching, acceptance, and replay rejection; browser auth and board tests described in `TEST_REPORT.md`.
+- **Tested:** Local migrations, public-schema lint, and 38 pgTAP assertions, including invitation token hashing, email matching, acceptance/replay rejection, role constraints, and direct privilege revocation; browser auth and board tests described in `TEST_REPORT.md`.
 - **Production verified:** No hosted Supabase project or real email provider tested.
 
 ## Phase 3 — Whiteboard
@@ -84,7 +84,7 @@ Likhio is a local-first prototype with a partial browser product, a Windows prot
 - **In progress:** Responsive and local regression coverage.
 - **Remaining:** CI/CD, hosted staging, integration/data-isolation tests against staging, accessibility/security/privacy review, device and camera matrix, package-size optimization, dependency/model licensing review, signed installer, upgrade/uninstall tests, support/update plan, monitoring and rollback.
 - **Blocked — exact configuration needed:** Vercel project and domain/DNS; hosted Supabase configuration above; Windows code-signing certificate and signing identity; approved release channel.
-- **Tested:** Browser 13 unit tests, Windows 29 unit tests, 26 local Supabase pgTAP assertions, local build/installer checks per `TEST_REPORT.md`.
+- **Tested:** Browser 13 unit tests, Windows 29 unit tests, 38 local Supabase pgTAP assertions, local build/installer checks per `TEST_REPORT.md`.
 - **Production verified:** No staging or production environment exists.
 
 ## Release gates

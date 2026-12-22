@@ -13,11 +13,14 @@ export type TeamWorkspaceSummary = {
   ownerId: string;
   memberCount: number;
   currentRole: string;
+  members: TeamMemberSummary[];
   invitations: TeamInvitationSummary[];
 };
 
 type TeamInvitationSummary = { id: string; email: string; role: string; expiresAt: string };
+type TeamMemberSummary = { userId: string; displayName: string; role: string };
 type InvitationRole = "editor" | "commenter" | "viewer";
+type WorkspaceRole = "owner" | "admin" | "editor" | "commenter" | "viewer";
 
 export function WorkspaceManagement({ userId, workspaces, loadError }: { userId: string; workspaces: TeamWorkspaceSummary[]; loadError?: string }) {
   const router = useRouter();
@@ -79,12 +82,50 @@ export function WorkspaceManagement({ userId, workspaces, loadError }: { userId:
                 {editingId === workspace.id ? <><Button variant="primary" size="small" disabled={busy || !editingName.trim()} onClick={() => void renameWorkspace(workspace.id)}>{busy ? "Saving…" : "Save name"}</Button><Button variant="secondary" size="small" onClick={() => setEditingId(null)}>Cancel</Button></> : <Button variant="secondary" size="small" onClick={() => { setEditingId(workspace.id); setEditingName(workspace.name); }}><Edit3 size={14} aria-hidden="true" />Rename</Button>}
               </div>}
             </div>
+            <WorkspaceMembers workspaceId={workspace.id} workspaceName={workspace.name} ownerId={workspace.ownerId} currentUserId={userId} isManager={canManage} members={workspace.members} />
             {canManage && <WorkspaceInvitations workspaceId={workspace.id} workspaceName={workspace.name} invitations={workspace.invitations} />}
           </article>;
         })}
       </div>}
     </section>
-    <p className="rounded-xl bg-[var(--surface-soft)] p-4 text-xs leading-5 text-[var(--quiet-ink)]">Invite links can be shared manually. Automatic email delivery, member-role changes, shared board access, and workspace deletion are not available yet.</p>
+    <p className="rounded-xl bg-[var(--surface-soft)] p-4 text-xs leading-5 text-[var(--quiet-ink)]">Invite links can be shared manually. Workspace owners manage admin roles; workspace admins can manage editor, commenter, and viewer roles. Automatic email delivery, shared board access, and workspace deletion are not available yet.</p>
+  </div>;
+}
+
+function WorkspaceMembers({ workspaceId, workspaceName, ownerId, currentUserId, isManager, members }: { workspaceId: string; workspaceName: string; ownerId: string; currentUserId: string; isManager: boolean; members: TeamMemberSummary[] }) {
+  if (members.length === 0) return null;
+  const isOwner = ownerId === currentUserId;
+  return <section aria-label={`Members of ${workspaceName}`} className="rounded-2xl border border-[var(--line)] bg-white p-4 sm:p-5">
+    <div className="flex items-center justify-between gap-3"><h4 className="text-sm font-semibold text-[var(--primary-strong)]">Workspace members</h4><span className="text-xs text-[var(--quiet-ink)]">{members.length} accepted</span></div>
+    <ul className="mt-3 divide-y divide-[var(--line)]">{members.map((member) => {
+      const canEdit = isManager && member.userId !== currentUserId && member.userId !== ownerId && member.role !== "owner" && (isOwner || member.role !== "admin");
+      return <li key={`${member.userId}:${member.role}`} className="flex flex-wrap items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
+        <div className="min-w-0"><p className="truncate text-sm font-medium text-[var(--ink)]">{member.displayName}{member.userId === currentUserId && <span className="ml-1.5 text-xs text-[var(--quiet-ink)]">(you)</span>}</p><p className="mt-0.5 text-[11px] text-[var(--quiet-ink)]">{member.userId === ownerId ? "Workspace owner" : `Member · ${member.userId.slice(0, 8)}`}</p></div>
+        {canEdit ? <MemberRoleEditor workspaceId={workspaceId} member={member} ownerCanManageAdmin={isOwner} /> : <span className="rounded-lg bg-[var(--surface-soft)] px-2.5 py-1.5 text-xs font-semibold capitalize text-[var(--primary)]">{member.role}</span>}
+      </li>;
+    })}</ul>
+  </section>;
+}
+
+function MemberRoleEditor({ workspaceId, member, ownerCanManageAdmin }: { workspaceId: string; member: TeamMemberSummary; ownerCanManageAdmin: boolean }) {
+  const router = useRouter();
+  const [draft, setDraft] = useState<WorkspaceRole>(member.role as WorkspaceRole);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
+
+  async function saveRole() {
+    if (busy || draft === member.role) return;
+    setBusy(true); setError(""); setSaved(false);
+    const { error: roleError } = await createSupabaseBrowserClient().rpc("set_workspace_member_role", { p_workspace_id: workspaceId, p_user_id: member.userId, p_role: draft });
+    if (roleError) setError("Role could not be updated. Your workspace role may not allow this change.");
+    else { setSaved(true); router.refresh(); }
+    setBusy(false);
+  }
+
+  return <div className="grid justify-items-end gap-1.5">
+    <div className="flex items-center gap-2"><label className="sr-only" htmlFor={`role-${workspaceId}-${member.userId}`}>Role for {member.displayName}</label><select id={`role-${workspaceId}-${member.userId}`} value={draft} onChange={(event) => setDraft(event.target.value as WorkspaceRole)} className="h-9 rounded-lg border border-[var(--line)] bg-white px-2.5 text-xs font-semibold capitalize text-[var(--primary)] outline-none focus:border-[var(--accent)]"><option value="editor">Editor</option><option value="commenter">Commenter</option><option value="viewer">Viewer</option>{ownerCanManageAdmin && <option value="admin">Admin</option>}</select><Button variant="secondary" size="small" disabled={busy || draft === member.role} onClick={() => void saveRole()}>{busy ? "Saving…" : "Save"}</Button></div>
+    {error && <span role="alert" className="text-[11px] text-rose-800">{error}</span>}{saved && <span role="status" className="text-[11px] text-[var(--primary)]">Role saved</span>}
   </div>;
 }
 
