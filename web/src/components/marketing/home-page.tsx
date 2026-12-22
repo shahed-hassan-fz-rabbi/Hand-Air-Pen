@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, BookOpen, Check, FileDown, GraduationCap, MousePointer2, PenLine, Shapes, Sparkles } from "lucide-react";
-import { BrandLogo } from "@/components/layout/brand-logo";
+import { MarketingSite } from "@/components/marketing/site-shell";
 import { Button } from "@/components/ui/button";
 
 const notes = [
@@ -12,36 +12,8 @@ const notes = [
 
 export function HomePage() {
   return (
-    <main className="overflow-hidden bg-white">
-      <a href="#home-content" className="skip-link">Skip to content</a>
-      <header className="site-container relative z-30 flex min-h-[72px] items-center justify-between gap-4 border-b border-transparent">
-        <BrandLogo />
-        <nav aria-label="Main navigation" className="hidden items-center gap-7 text-[13px] font-semibold text-[var(--muted-ink)] lg:flex">
-          <a className="transition-colors hover:text-[var(--primary)]" href="#product">Product</a>
-          <a className="transition-colors hover:text-[var(--primary)]" href="#education">For educators</a>
-          <a className="transition-colors hover:text-[var(--primary)]" href="#templates">Templates</a>
-          <a className="transition-colors hover:text-[var(--primary)]" href="#download">Desktop app</a>
-          <Link className="transition-colors hover:text-[var(--primary)]" href="/workspace">Workspace</Link>
-        </nav>
-        <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-          <Button asChild variant="ghost" size="small" className="hidden lg:inline-flex"><Link href="/auth/sign-in">Sign in</Link></Button>
-          <Button asChild variant="primary" size="small" className="max-[420px]:hidden"><Link href="/board/new">Start a board <ArrowRight size={15} aria-hidden="true" /></Link></Button>
-          <details className="relative lg:hidden">
-            <summary aria-label="Open site navigation" className="grid h-10 w-10 list-none place-items-center rounded-xl border border-[var(--line)] text-[var(--primary)] hover:bg-[var(--accent-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]">
-              <span aria-hidden="true" className="flex flex-col gap-[4px]"><span className="h-[1.5px] w-[17px] bg-current" /><span className="h-[1.5px] w-[17px] bg-current" /><span className="h-[1.5px] w-[17px] bg-current" /></span>
-            </summary>
-            <nav aria-label="Mobile navigation" className="panel-float absolute right-0 top-12 grid w-52 gap-1 rounded-2xl border border-[var(--line)] bg-white p-2 text-sm font-semibold">
-              <a className="rounded-xl px-3 py-2.5 hover:bg-[var(--accent-soft)]" href="#product">Product</a>
-              <a className="rounded-xl px-3 py-2.5 hover:bg-[var(--accent-soft)]" href="#education">For educators</a>
-              <a className="rounded-xl px-3 py-2.5 hover:bg-[var(--accent-soft)]" href="#templates">Templates</a>
-              <a className="rounded-xl px-3 py-2.5 hover:bg-[var(--accent-soft)]" href="#download">Desktop app</a>
-              <Link className="rounded-xl px-3 py-2.5 text-[var(--primary)] hover:bg-[var(--accent-soft)]" href="/board/new">Start a board</Link>
-              <Link className="rounded-xl px-3 py-2.5 hover:bg-[var(--accent-soft)]" href="/workspace">Workspace</Link>
-              <Link className="rounded-xl px-3 py-2.5 hover:bg-[var(--accent-soft)]" href="/auth/sign-in">Sign in</Link>
-            </nav>
-          </details>
-        </div>
-      </header>
+    <MarketingSite>
+      <main id="site-main" className="overflow-hidden bg-white">
 
       <section id="home-content" className="site-container grid min-h-[610px] grid-cols-1 items-center gap-10 py-10 sm:py-14 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-12 lg:py-16">
         <div className="relative z-10 min-w-0 max-w-[520px]">
@@ -120,10 +92,8 @@ export function HomePage() {
         <Button asChild variant="primary" className="w-fit min-h-11"><Link href="/workspace">Open the browser workspace <ArrowRight size={15} aria-hidden="true" /></Link></Button>
       </section>
 
-      <footer className="border-t border-[var(--line)] bg-[var(--surface-soft)] py-6">
-        <div className="site-container flex flex-col gap-4 text-xs text-[var(--quiet-ink)] sm:flex-row sm:items-center sm:justify-between"><BrandLogo compact /><span>Write freely. Create effortlessly.</span><div className="flex flex-wrap gap-x-5 gap-y-2 font-semibold text-[var(--primary)]"><Link href="/auth/sign-in" className="hover:underline">Sign in</Link><Link href="/workspace" className="hover:underline">Open workspace</Link></div></div>
-      </footer>
     </main>
+    </MarketingSite>
   );
 }
 

@@ -1,6 +1,6 @@
 begin;
 
-select plan(8);
+select plan(15);
 
 insert into auth.users (
   instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -23,6 +23,14 @@ select is((select role::text from public.workspace_members where user_id = auth.
 select ok(public.can_manage_workspace((select id from public.workspaces where owner_id = auth.uid() and is_personal)), 'workspace owner passes the board creation permission check');
 
 insert into pg_temp.likhio_test_state (key, uuid_value)
+select 'team', public.create_team_workspace('Likhio Studio');
+select is((select name from public.workspaces where id = (select uuid_value from pg_temp.likhio_test_state where key = 'team')), 'Likhio Studio', 'owner can create a team workspace');
+select is((select role::text from public.workspace_members where workspace_id = (select uuid_value from pg_temp.likhio_test_state where key = 'team') and user_id = auth.uid()), 'owner', 'team creator is added as accepted owner atomically');
+select lives_ok($$select public.rename_team_workspace((select uuid_value from pg_temp.likhio_test_state where key = 'team'), 'Likhio Product')$$, 'workspace manager can rename a team workspace');
+select is((select name from public.workspaces where id = (select uuid_value from pg_temp.likhio_test_state where key = 'team')), 'Likhio Product', 'renamed team workspace persists');
+select throws_ok($$select public.create_team_workspace('   ')$$, '22023', 'Workspace name must contain 1 to 100 characters.', 'blank team workspace names are rejected');
+
+insert into pg_temp.likhio_test_state (key, uuid_value)
 select 'board', public.create_board_with_snapshot(
   (select id from public.workspaces where owner_id = auth.uid() and is_personal),
   '{"format":"likhio-board","schema_version":1,"title":"Private board","board":{"background_color":"#FFFFFFFF","pattern":"plain","pattern_color":"#FFDFE9E9","pattern_opacity":0.75,"pattern_spacing":24},"items":[]}'::jsonb,
@@ -34,6 +42,8 @@ select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000002
 select set_config('request.jwt.claims', '{"sub":"10000000-0000-0000-0000-000000000002","role":"authenticated","email":"rls-other@example.test","email_verified":true,"auth_time":1892150000,"app_metadata":{"provider":"email","providers":["email"]}}', true);
 select is((select count(*)::integer from public.boards), 0, 'another signed-in user cannot read a private board');
 select is((select count(*)::integer from public.profiles), 1, 'profiles are isolated by row-level access rules');
+select is((select count(*)::integer from public.workspaces where id = (select uuid_value from pg_temp.likhio_test_state where key = 'team')), 0, 'unrelated accounts cannot read a private team workspace');
+select throws_ok($$select public.rename_team_workspace((select uuid_value from pg_temp.likhio_test_state where key = 'team'), 'Unauthorized')$$, '42501', 'Only workspace managers can rename team workspaces.', 'unrelated accounts cannot rename a private team workspace');
 
 select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000001', true);
 select set_config('request.jwt.claims', '{"sub":"10000000-0000-0000-0000-000000000001","role":"authenticated","email":"rls-owner@example.test","email_verified":true,"auth_time":1892150000,"app_metadata":{"provider":"email","providers":["email"]}}', true);

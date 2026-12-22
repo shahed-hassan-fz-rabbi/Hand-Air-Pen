@@ -6,13 +6,13 @@ Status is based on the checked-in code, not the product brief. **Implemented** m
 
 | Product area | Feature | Status | Current implementation / gap |
 | --- | --- | --- | --- |
-| Public website | Branded responsive homepage | Partial | Responsive Likhio homepage now has a clear local-first board preview and compact tablet navigation; full public site pages/content are not built. |
+| Public website | Branded responsive homepage | Partial | Responsive Likhio homepage has a local-first board preview, shared product navigation and footer; copy and release links still need product/legal review. |
 | Public website | Interactive live Air Writing demo | Planned | Air Writing works inside the browser board after explicit camera activation; no homepage demo flow. |
-| Public website | Templates, education, pricing, downloads, tutorials, FAQ, contact, and legal pages | Planned | Not present as complete public pages. |
+| Public website | Features, solutions, education, templates, pricing, download, about, contact, and help | Partial | Dedicated responsive routes exist. Three template starters work; pricing, public download, and customer support are explicitly unavailable until their services are ready. Tutorials and legal pages remain absent. |
 | Browser workspace | Guest use without signup | Implemented | Temporary boards work locally in the current browser without an account. |
 | Browser workspace | Recent, starred, search, and trash views | Partial | IndexedDB dashboard supports local boards, search, favorites, and trash with responsive navigation and visible board actions; signed-in users can also list cloud boards. Team scopes and cloud trash/star controls are not in the UI. |
 | Browser workspace | Email/password auth and Google sign-in flow | Partial | SSR cookie setup, signup, signin, recovery, callback, and OAuth initiation exist. Local email tests are possible; hosted Google credentials and delivery are unconfigured. |
-| Browser workspace | Teams, folders, sharing roles, subscriptions | Partial | Role and account tables/policies exist. Team management, invite UI/delivery, folders, billing, and subscription UI are absent. |
+| Browser workspace | Teams, folders, sharing roles, subscriptions | Partial | Signed-in owners can create/rename team workspaces and inspect accepted member counts through RLS-checked RPCs. Invitations, member-role UI, folders, team boards, billing, and subscription UI are absent. |
 | Browser canvas | Cloud board import and optimistic snapshot autosave | Partial | Signed-in boards can be imported idempotently and snapshot saves preserve offline copies. Conflict UX is conservative; offline Yjs replay and robust recovery/merge are not wired. |
 | Browser canvas | Infinite-feeling Canvas 2D workspace, pan, cursor zoom, touch pinch | Implemented | World/screen transforms, pointer navigation, and pointer-centered zoom are active. The shell and tools reflow for phone, tablet, short landscape, and desktop viewports; touch-device usability still needs physical-device validation. |
 | Browser canvas | Pen/stylus ink, highlighter, eraser, shapes, text, sticky notes | Implemented | Local vector objects share rendering, history, and `.likhio` persistence. |
@@ -25,7 +25,7 @@ Status is based on the checked-in code, not the product brief. **Implemented** m
 | Browser Air Writing | Zoom/pan coordinate mapping, adaptive filter, sensitivity presets, local diagnostics | Implemented | Natural/Smooth/Precision presets and local camera/tracking/render metrics are exposed; camera hardware validation and calibration remain outstanding. |
 | Browser Air Writing | Gesture navigation, handwriting OCR, Bengali/English recognition | Planned | Only guarded draw/hover ink exists; no recognition or navigation gestures. |
 | Desktop/web integration | Shared brand, project JSON, local import/export | Partial | Version 1 `.likhio` JSON is shared; additive styling, editing metadata, and stable object IDs round-trip. Cloud sync exists for signed-in browser boards, but desktop cloud sync is not implemented. |
-| Platform | Local Supabase schema, RLS, private storage, realtime access rules | Partial | One local migration and pgTAP checks are present. Hosted project, production operations, invitation delivery, and release security review are outstanding. |
+| Platform | Local Supabase schema, RLS, private storage, realtime access rules | Partial | Additive local migrations and 15 pgTAP assertions cover account isolation, board revisions, and team workspace access. Hosted project, production operations, invitation delivery, and release security review are outstanding. |
 | Platform | Deployment | Planned | Vercel and hosted Supabase configuration is documented; no public project or deployment was created. |
 
 ## Windows desktop — canvas engine

@@ -16,13 +16,22 @@
 - `cd web && npm run typecheck`: passed; `npm test`: 13 tests passed; `npm run lint`: 0 errors, 7 existing warnings; `npm run build`: passed.
 - The real-camera path, hosted authentication, and cloud collaboration were not exercised. Camera access was not requested.
 
+## Marketing route slice — 2026-12-22
+
+- `npm run typecheck`: passed. `npm run lint`: 0 errors and the same 7 existing board/canvas warnings.
+- Opened `/features`, `/solutions`, `/education`, `/templates`, `/pricing`, `/download`, `/about`, `/contact`, and `/help` at 375×812. Each rendered its page heading, with no document-level horizontal overflow.
+- Checked the homepage mobile navigation at 320×780 and the Features page at 1280×800. The navigation links expose working local routes; browser console returned no warnings or errors during the review.
+- Added `/account/workspaces` and RLS-checked RPCs for team workspace creation and manager-only renaming. `npx supabase migration up` applied the additive migration without resetting the local database; `npm run db:lint` found no public-schema errors; `npm run db:test` passed all 15 pgTAP assertions, including isolation and rename permission tests.
+- `npm test`: 13 tests passed. `npm run build`: passed and generated `/account/workspaces` plus all new marketing routes. Lint had 0 errors and 7 existing warnings.
+- No hosted backend, paid service, public installer, or customer support channel was used. The signed-in workspace-management UI remains unverified in a browser session.
+
 ## SaaS infrastructure foundation — local verification
 
 - `cd web && npm run typecheck`: passed.
 - `cd web && npm run lint`: exited successfully with 7 pre-existing editor/canvas hook/style warnings; no lint errors were reported for the auth, SaaS, or Yjs files.
 - `cd web && npm test`: 13 tests passed across 2 files, including 2 Yjs adapter tests for stable IDs and merging concurrent independent object additions.
 - `cd web && npm run build`: optimized Next.js production build passed and includes `/account` plus auth routes.
-- `npx supabase db reset --no-seed`: local migration applied successfully. `npx supabase test db`: 8 pgTAP assertions passed for profile isolation, workspace initialization, private board isolation, revision writes/conflicts, and version history.
+- `npx supabase db reset --no-seed`: local migration applied successfully. `npx supabase test db`: 15 pgTAP assertions passed for profile/workspace isolation, team create/rename permissions, private board isolation, revision writes/conflicts, and version history.
 - `npx supabase db lint --local --schema public`: no public-schema errors. The full default lint also visits the local `extensions` schema and reports an upstream `extensions.apply_pg_net_grants` reference to a missing `extensions.grant_pg_net_api_access` function; the project migration did not create that function.
 - `npm audit --omit=dev`: 0 production dependency vulnerabilities.
 - `python -m unittest discover -s tests -v` with the project source on `PYTHONPATH` and Qt offscreen: 29 tests passed. The shared `.likhio` round-trip fixture now includes stable IDs and confirms the Windows load/save path preserves them.

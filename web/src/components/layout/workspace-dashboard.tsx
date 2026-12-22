@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Archive, ArrowUpRight, Cloud, FileUp, FolderOpen, Grid2X2, Plus, Search, Star, Trash2, UserRound, X } from "lucide-react";
+import { Archive, ArrowUpRight, Cloud, FileUp, FolderOpen, Grid2X2, Plus, Search, Star, Trash2, UserRound, UsersRound, X } from "lucide-react";
 import { BrandLogo } from "@/components/layout/brand-logo";
 import { BoardThumbnail } from "@/components/board/board-thumbnail";
 import { Button } from "@/components/ui/button";
@@ -117,7 +117,7 @@ export function WorkspaceDashboard() {
       <a href="#workspace-content" className="skip-link">Skip to boards</a>
       <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-[var(--line)] bg-white/95 px-4 backdrop-blur sm:px-7">
         <div className="flex min-w-0 items-center gap-3 sm:gap-5"><BrandLogo compact /><span className="hidden h-7 w-px bg-[var(--line)] sm:block" /><span className="hidden text-sm font-semibold text-[var(--primary)] sm:block">Workspace</span></div>
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2"><Link href={signedIn ? "/account" : "/auth/sign-in"} className="inline-flex h-10 items-center gap-2 rounded-xl px-2.5 text-xs font-semibold text-[var(--primary)] transition-colors hover:bg-[var(--accent-soft)] sm:px-3"><UserRound size={16} aria-hidden="true" /><span className="hidden sm:inline">{signedIn ? "Account" : "Sign in"}</span></Link><Button variant="primary" className="min-h-10 px-3 sm:px-4" onClick={() => void create()}><Plus size={16} aria-hidden="true" /><span className="hidden sm:inline">New board</span><span className="sm:hidden">New</span></Button></div>
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">{signedIn && <Link href="/account/workspaces" aria-label="Manage team workspaces" title="Manage team workspaces" className="inline-flex h-10 items-center gap-2 rounded-xl px-2.5 text-xs font-semibold text-[var(--primary)] transition-colors hover:bg-[var(--accent-soft)] sm:px-3"><UsersRound size={16} aria-hidden="true" /><span className="hidden xl:inline">Teams</span></Link>}<Link href={signedIn ? "/account" : "/auth/sign-in"} className="inline-flex h-10 items-center gap-2 rounded-xl px-2.5 text-xs font-semibold text-[var(--primary)] transition-colors hover:bg-[var(--accent-soft)] sm:px-3"><UserRound size={16} aria-hidden="true" /><span className="hidden sm:inline">{signedIn ? "Account" : "Sign in"}</span></Link><Button variant="primary" className="min-h-10 px-3 sm:px-4" onClick={() => void create()}><Plus size={16} aria-hidden="true" /><span className="hidden sm:inline">New board</span><span className="sm:hidden">New</span></Button></div>
       </header>
 
       <div className="mx-auto grid min-h-[calc(100dvh-64px)] max-w-[1480px] grid-cols-1 md:grid-cols-[230px_minmax(0,1fr)]">

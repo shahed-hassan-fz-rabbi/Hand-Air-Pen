@@ -11,7 +11,7 @@ The browser product lives in this separate Next.js App Router package. The exist
 - Air Writing asks for camera permission only after the user starts it. MediaPipe Tasks Vision, WASM, and the hand model are served from this site and inference runs in a Web Worker on the local CPU. Camera frames are passed to that worker only; the web app has no frame upload endpoint.
 - Manrope, Hind Siliguri, and the official Likhio logo are local assets. shadcn/ui conventions and Radix Slot power the shared button primitive; Lucide supplies icons.
 
-This is one browser product slice and a local SaaS foundation, not the complete public website or production service. Team management, invitation delivery, folders, live cursor rendering, comments UI, complete cloud board controls, durable offline CRDT replay, payments, subscriptions, hosted Auth/OAuth, and production deployment remain incomplete.
+This is one browser product slice and a local SaaS foundation, not a complete production service. Team workspace creation/renaming is available for signed-in users; invitation delivery, member-role editing, folders, live cursor rendering, comments UI, complete cloud board controls, durable offline CRDT replay, payments, subscriptions, hosted Auth/OAuth, and production deployment remain incomplete.
 
 ## Local vision assets
 

@@ -15,6 +15,14 @@
 - Visually verified the Air Writing and paper settings at 320×640 and 280×360. Browser camera access was not requested.
 - `npm run typecheck`, `npm test` (13 tests), and `npm run build` passed. `npm run lint` exited with 0 errors and 7 existing board/canvas warnings.
 
+## 2026-12-22 — Frontend Phase 1, marketing route slice
+
+- Added a shared Likhio marketing header/footer and dedicated Features, Solutions, Education, Templates, Pricing, Download, About, Contact, and Help Center routes. Existing homepage, auth, account, workspace, and board routes remain in place.
+- Connected navigation and CTAs to actual board, template, workspace, auth, or help routes. Pricing, public installer download, and customer support are shown as unavailable until the required services and release checks exist.
+- Reviewed all nine new routes at 375×812, checked the mobile menu at 320×780, and inspected Features at 1280×800. No document-level horizontal overflow or browser console warnings/errors appeared in those checks.
+- `npm run typecheck` and `npm run lint` passed; lint retains 7 existing warnings.
+- Added an authenticated workspace-management route to create and rename team workspaces. The additive local migration uses atomic creation and a manager-only rename RPC; schema lint, 15 pgTAP assertions, 13 browser unit tests, and the production build pass. No account-backed browser session was available to exercise the signed-in UI.
+
 ## 2026-12-18 — SaaS infrastructure foundation
 
 - Added the first Supabase migration for profiles, personal/team workspaces, memberships, boards, version rows, board permissions, comments, invitations, private assets, account settings, and reserved billing records.
