@@ -1,5 +1,12 @@
 # Test report
 
+## Bounded classroom data protocol — 2026-12-22
+
+- Replaced classroom Yjs chunk handling with an assembler capped at 8 MiB per update, 16 pending assemblies, 16 MiB total buffered data, and a 15-second expiry. It validates chunk indexes and sizes, scopes message IDs to the sender, and handles duplicate/conflicting chunks without byte-count corruption.
+- Runtime-validates classroom control messages, drops unauthorized drawing packets without replying with a board snapshot, and limits host sync responses per participant and globally. Invalid Yjs updates are ignored instead of escaping the event handler.
+- Added 6 protocol unit tests. Current `npm test` result is 35 passed across 7 files; typecheck and lint pass.
+- `cd web && npm run test:e2e`: production build passed; 2 offline browser tests passed and the classroom media test was skipped because Docker/loopback LiveKit is unavailable in this environment. Two-context behavior after this protocol change remains unverified until the local LiveKit service is available.
+
 ## Classroom API hardening and current environment recheck — 2026-12-22
 
 - Added server-route tests for classroom creation, guest joining, room management authorization, participant removal, ending a room, validation failures, and service configuration failures. Token responses use `private, no-store`; LiveKit URLs with embedded credentials, query strings, or fragments are rejected so they cannot be returned to browsers.

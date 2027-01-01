@@ -14,13 +14,13 @@ import { createBoardDocument, type BoardDocument } from "@/lib/board-document";
 import { createLocalBoard, saveBoard } from "@/lib/board-store";
 import { qualityTransitionDelay, shouldAdaptToLowBandwidth } from "@/lib/classroom/network-quality";
 import { classroomUpdateBatchDelay } from "@/lib/classroom/update-batching";
+import { ClassroomUpdateAssembler, encodeClassroomUpdate, parseClassroomControl, type ClassroomControl, type ClassroomChatMessage } from "@/lib/classroom/data-protocol";
 import { mergeRealtimeUpdates } from "@/lib/realtime-batching";
 import { applyBoardDocument, boardDocumentFromYDoc, Y } from "@/lib/yjs-board";
 
 type Role = "host" | "guest";
 type Credentials = { room: string; url: string; token: string; identity: string; hostIdentity: string; displayName: string; role: Role };
-type ChatMessage = { identity: string; name: string; text: string; sentAt: number };
-type ClassroomControl = { type: "sync-request" } | { type: "draw-permission"; identity: string; enabled: boolean } | { type: "raise-hand"; identity: string; name: string; raised: boolean } | { type: "chat"; message: ChatMessage };
+type ChatMessage = ClassroomChatMessage;
 
 const REMOTE_ORIGIN = "classroom-remote";
 const DATA_TOPIC = "likhio-classroom-v1";
@@ -78,17 +78,8 @@ function ScreenShareStage({ participant, isLocal }: { participant: Participant; 
 }
 
 async function publishChunks(room: Room, update: Uint8Array, destinationIdentities?: string[]) {
-  const chunkSize = 11_500;
-  const count = Math.max(1, Math.ceil(update.length / chunkSize));
   const id = crypto.getRandomValues(new Uint32Array(1))[0];
-  for (let index = 0; index < count; index += 1) {
-    const chunk = update.slice(index * chunkSize, Math.min(update.length, (index + 1) * chunkSize));
-    const packet = new Uint8Array(8 + chunk.length);
-    const header = new DataView(packet.buffer);
-    header.setUint32(0, id);
-    header.setUint16(4, index);
-    header.setUint16(6, count);
-    packet.set(chunk, 8);
+  for (const packet of encodeClassroomUpdate(update, id)) {
     await room.localParticipant.publishData(packet, { reliable: true, topic: DATA_TOPIC, destinationIdentities });
   }
 }
@@ -123,10 +114,12 @@ export function ClassroomScreen({ roomFromUrl }: { roomFromUrl?: string }) {
   const ydocRef = useRef<Y.Doc | null>(null);
   const hostIdentityRef = useRef<string | null>(null);
   const allowedDrawersRef = useRef(new Set<string>());
+  const syncRequestsByPeerRef = useRef(new Map<string, number>());
+  const lastSyncResponseAtRef = useRef(0);
   const allCanDrawRef = useRef(true);
   const boardLocalId = useRef<string | null>(null);
   const canvasRef = useRef<WhiteboardHandle>(null);
-  const chunkBuffer = useRef(new Map<number, { chunks: Uint8Array[]; count: number; size: number }>());
+  const chunkAssembler = useRef(new ClassroomUpdateAssembler());
   const pendingClassroomUpdates = useRef<Uint8Array[]>([]);
   const classroomUpdateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const drawPermissionRef = useRef(false);
@@ -151,6 +144,7 @@ export function ClassroomScreen({ roomFromUrl }: { roomFromUrl?: string }) {
   useEffect(() => () => {
     if (qualityTimerRef.current) clearTimeout(qualityTimerRef.current);
     if (classroomUpdateTimerRef.current) clearTimeout(classroomUpdateTimerRef.current);
+    chunkAssembler.current.clear();
     roomRef.current?.disconnect();
     ydocRef.current?.destroy();
   }, []);
@@ -170,6 +164,9 @@ export function ClassroomScreen({ roomFromUrl }: { roomFromUrl?: string }) {
   }
 
   async function connect(next: Credentials) {
+    chunkAssembler.current.clear();
+    syncRequestsByPeerRef.current.clear();
+    lastSyncResponseAtRef.current = 0;
     const localDocument = next.role === "host" ? createBoardDocument("Live classroom board") : createBoardDocument("Live classroom board");
     const localId = await createLocalBoard(localDocument);
     boardLocalId.current = localId;
@@ -187,11 +184,14 @@ export function ClassroomScreen({ roomFromUrl }: { roomFromUrl?: string }) {
       refreshParticipants();
       if (next.role === "host") {
         if (allCanDrawRef.current) allowedDrawersRef.current.add(participant.identity);
-        void publishChunks(mediaRoom, Y.encodeStateAsUpdate(doc), [participant.identity]);
+        void publishChunks(mediaRoom, Y.encodeStateAsUpdate(doc), [participant.identity]).catch(() => setStatus("Board sync could not send the current snapshot."));
         void mediaRoom.localParticipant.publishData(new TextEncoder().encode(JSON.stringify({ type: "draw-permission", identity: participant.identity, enabled: allCanDraw } satisfies ClassroomControl)), { reliable: true, topic: CONTROL_TOPIC, destinationIdentities: [participant.identity] });
       }
     });
-    mediaRoom.on(RoomEvent.ParticipantDisconnected, refreshParticipants);
+    mediaRoom.on(RoomEvent.ParticipantDisconnected, (participant) => {
+      syncRequestsByPeerRef.current.delete(participant.identity);
+      refreshParticipants();
+    });
     mediaRoom.on(RoomEvent.TrackSubscribed, refreshParticipants);
     mediaRoom.on(RoomEvent.TrackUnsubscribed, refreshParticipants);
     mediaRoom.on(RoomEvent.LocalTrackPublished, (publication) => {
@@ -225,10 +225,13 @@ export function ClassroomScreen({ roomFromUrl }: { roomFromUrl?: string }) {
     mediaRoom.on(RoomEvent.Reconnected, () => {
       setStatus("Connected · recovered");
       refreshParticipants();
-      void publishChunks(mediaRoom, Y.encodeStateAsUpdate(doc), next.role === "guest" && hostIdentityRef.current ? [hostIdentityRef.current] : undefined);
+      void publishChunks(mediaRoom, Y.encodeStateAsUpdate(doc), next.role === "guest" && hostIdentityRef.current ? [hostIdentityRef.current] : undefined).catch(() => setStatus("Board sync could not send the current snapshot."));
     });
     mediaRoom.on(RoomEvent.Disconnected, () => {
       if (qualityTimerRef.current) clearTimeout(qualityTimerRef.current);
+      chunkAssembler.current.clear();
+      syncRequestsByPeerRef.current.clear();
+      lastSyncResponseAtRef.current = 0;
       setStatus("Disconnected");
       setConnectionQuality(ConnectionQuality.Unknown);
       connectionQualityRef.current = ConnectionQuality.Unknown;
@@ -236,40 +239,35 @@ export function ClassroomScreen({ roomFromUrl }: { roomFromUrl?: string }) {
     });
     mediaRoom.on(RoomEvent.DataReceived, (payload, participant, _kind, topic) => {
       if (topic === DATA_TOPIC) {
-        if (payload.length < 8) return;
-        if (next.role === "guest" && participant?.identity !== hostIdentityRef.current) return;
-        if (next.role === "host" && participant && !allowedDrawersRef.current.has(participant.identity)) {
-          void publishChunks(mediaRoom, Y.encodeStateAsUpdate(doc), [participant.identity]);
-          return;
-        }
-        const header = new DataView(payload.buffer, payload.byteOffset, payload.byteLength);
-        const id = header.getUint32(0);
-        const index = header.getUint16(4);
-        const count = header.getUint16(6);
-        let entry = chunkBuffer.current.get(id);
-        if (!entry) { entry = { chunks: Array.from({ length: count }, () => new Uint8Array()), count, size: 0 }; chunkBuffer.current.set(id, entry); }
-        const chunk = payload.slice(8);
-        entry.chunks[index] = chunk;
-        entry.size += chunk.length;
-        if (entry.chunks.every((part) => part.length > 0)) {
-          const merged = new Uint8Array(entry.size);
-          let offset = 0;
-          for (const part of entry.chunks) { merged.set(part, offset); offset += part.length; }
-          chunkBuffer.current.delete(id);
+        if (!participant) return;
+        if (next.role === "guest" && participant.identity !== hostIdentityRef.current) return;
+        if (next.role === "host" && !allowedDrawersRef.current.has(participant.identity)) return;
+        const merged = chunkAssembler.current.add(payload, participant.identity);
+        if (!merged) return;
+        let snapshot: BoardDocument;
+        try {
           Y.applyUpdate(doc, merged, REMOTE_ORIGIN);
-          if (next.role === "guest" && participant?.identity !== hostIdentityRef.current) return;
-          if (next.role === "host" && participant) void publishChunks(mediaRoom, merged);
-          const snapshot = boardDocumentFromYDoc(doc);
-          setBoard(snapshot);
-          if (boardLocalId.current) void saveBoard(boardLocalId.current, snapshot).catch(() => setError("The browser could not save the classroom board locally. Export it after the session."));
-          setBoardSynced(true);
-        }
+          snapshot = boardDocumentFromYDoc(doc);
+        } catch { return; }
+        if (next.role === "host") void publishChunks(mediaRoom, merged).catch(() => setStatus("Drawing is saved locally; classroom sync is retrying."));
+        setBoard(snapshot);
+        if (boardLocalId.current) void saveBoard(boardLocalId.current, snapshot).catch(() => setError("The browser could not save the classroom board locally. Export it after the session."));
+        setBoardSynced(true);
         return;
       }
       if (topic !== CONTROL_TOPIC || !participant) return;
-      try {
-        const message = JSON.parse(new TextDecoder().decode(payload)) as ClassroomControl;
-        if (message.type === "sync-request" && next.role === "host") void publishChunks(mediaRoom, Y.encodeStateAsUpdate(doc), [participant.identity]);
+      {
+        const message = parseClassroomControl(payload);
+        if (!message) return;
+        if (message.type === "sync-request" && next.role === "host") {
+          const now = Date.now();
+          const peerLastRequested = syncRequestsByPeerRef.current.get(participant.identity) ?? 0;
+          if (now - peerLastRequested >= 5_000 && now - lastSyncResponseAtRef.current >= 1_000) {
+            syncRequestsByPeerRef.current.set(participant.identity, now);
+            lastSyncResponseAtRef.current = now;
+            void publishChunks(mediaRoom, Y.encodeStateAsUpdate(doc), [participant.identity]).catch(() => setStatus("Board sync could not send the current snapshot."));
+          }
+        }
         if (message.type === "draw-permission" && next.role === "guest" && participant.identity === hostIdentityRef.current && message.identity === next.identity) { drawPermissionRef.current = message.enabled; setCanDraw(message.enabled); }
         if (message.type === "raise-hand" && next.role === "host") {
           const trusted = { ...message, identity: participant.identity, name: participant.name || "Participant" };
@@ -285,7 +283,7 @@ export function ClassroomScreen({ roomFromUrl }: { roomFromUrl?: string }) {
         } else if (message.type === "chat" && participant.identity === hostIdentityRef.current) {
           setMessages((current) => [...current.slice(-99), message.message]);
         }
-      } catch { /* Ignore malformed participant data. */ }
+      }
     });
     doc.on("update", (update, origin) => {
       if (origin === REMOTE_ORIGIN) {

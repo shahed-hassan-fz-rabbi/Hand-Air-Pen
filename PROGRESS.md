@@ -5,10 +5,19 @@
 | Status | Work |
 | --- | --- |
 | Completed | Added host/join token response `Cache-Control: private, no-store`; reject LiveKit URLs containing username/password/query/fragment data before returning the endpoint to browsers. |
-| Tested | Added 8 classroom API route tests for room creation, guest join, host authorization, removal/end actions, validation, and failure responses; added 3 LiveKit config tests. Typecheck, lint, all 29 unit tests, and production build passed. |
+| Tested | Added 8 classroom API route tests for room creation, guest join, host authorization, removal/end actions, validation, and failure responses; added 3 LiveKit config tests. Typecheck, lint, all 35 unit tests, and production build passed. |
 | Tested | Playwright passed 2 offline browser tests. The classroom media test was skipped because Docker/loopback LiveKit was unavailable in this environment. An earlier 3-test run with the local LiveKit service is recorded below and remains simulated same-device evidence. |
 | Remaining | Hosted Supabase access/URL, hosted LiveKit, real devices, native browser share picker, external-network and physical camera/microphone checks. |
 | Production verified | None. |
+
+## 2026-12-22 — Bounded classroom data protocol
+
+| Status | Work |
+| --- | --- |
+| Completed | Replaced the unbounded LiveKit Yjs chunk map with a bounded assembler: 8 MiB per update, 16 in-flight assemblies, 16 MiB aggregate buffered bytes, and 15-second expiry. Assemblies are isolated by sender; duplicate and inconsistent chunks cannot inflate or corrupt byte accounting. |
+| Completed | Added runtime validation for classroom control packets, ignore unauthorized drawing data without sending an amplified state snapshot, and throttle host sync responses. Invalid Yjs updates are dropped without crashing the classroom handler. |
+| Tested | Added six protocol tests for chunk round trip, malformed/oversized packets, duplicates, sender isolation, expiry, concurrent assembly limits, and control-message validation. |
+| Remaining | Full two-context LiveKit E2E requires the local loopback server; hosted and physical network tests remain blocked by infrastructure/devices. |
 
 ## 2026-12-22 — Real-world testing preparation and hosted staging readiness
 
