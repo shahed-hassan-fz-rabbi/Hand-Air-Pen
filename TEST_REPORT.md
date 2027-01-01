@@ -7,6 +7,13 @@
 - Added 6 protocol unit tests. Current `npm test` result is 35 passed across 7 files; typecheck and lint pass.
 - `cd web && npm run test:e2e`: production build passed; 2 offline browser tests passed and the classroom media test was skipped because Docker/loopback LiveKit is unavailable in this environment. Two-context behavior after this protocol change remains unverified until the local LiveKit service is available.
 
+## Supabase Realtime queue recovery — 2026-12-22
+
+- Realtime updates are split into transport-sized batches without discarding later updates. Failed sends retry with capped exponential backoff while the subscription remains active; reconnect replaces stale pending entries with the current Yjs state. Incoming base64 updates are length-checked before decoding.
+- Added unit tests that send two large independent Yjs updates through separate batches and verify both values survive, plus oversize handling and retry delay caps.
+- `npm run typecheck`, `npm run lint`, and `npm test` passed; Vitest reports 38 tests across 7 files.
+- `npm run test:e2e`: production build passed, both offline browser tests passed, and the LiveKit classroom E2E was skipped because Docker is unavailable. Hosted Realtime and two-account reconnect remain unverified.
+
 ## Classroom API hardening and current environment recheck — 2026-12-22
 
 - Added server-route tests for classroom creation, guest joining, room management authorization, participant removal, ending a room, validation failures, and service configuration failures. Token responses use `private, no-store`; LiveKit URLs with embedded credentials, query strings, or fragments are rejected so they cannot be returned to browsers.

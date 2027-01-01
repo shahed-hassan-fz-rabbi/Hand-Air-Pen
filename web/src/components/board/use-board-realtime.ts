@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { BoardDocument } from "@/lib/board-document";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
-import { mergeRealtimeUpdates } from "@/lib/realtime-batching";
+import { MAX_REALTIME_UPDATE_BASE64_CHARS, realtimeRetryDelay, takeRealtimeUpdateBatch } from "@/lib/realtime-batching";
 import { applyBoardDocument, boardDocumentFromYDoc, Y } from "@/lib/yjs-board";
 
 type Connection = "offline" | "connecting" | "connected";
@@ -64,7 +64,10 @@ export function useBoardRealtime({
     let subscribed = false;
     let sending = false;
     let flushTimer: number | null = null;
+    let retryTimer: number | null = null;
+    let retryAttempt = 0;
     let scheduleFlush: () => void = () => undefined;
+    let scheduleRetry: () => void = () => undefined;
     const pendingUpdates: Uint8Array[] = [];
     const shared = new Y.Doc();
     sharedRef.current = shared;
@@ -75,28 +78,41 @@ export function useBoardRealtime({
     const flushUpdates = () => {
       if (flushTimer !== null) { window.clearTimeout(flushTimer); flushTimer = null; }
       if (!channel || !subscribed || sending || pendingUpdates.length === 0) return;
-      const batch = mergeRealtimeUpdates(pendingUpdates.splice(0));
-      if (batch.byteLength > 700_000) {
-        setNotice("A large update is saved locally and will sync with the next cloud snapshot.");
-        return;
-      }
+      const { update: batch, skippedOversized } = takeRealtimeUpdateBatch(pendingUpdates);
+      if (skippedOversized > 0) setNotice("A large update is saved locally and will sync with the next cloud snapshot.");
+      if (!batch) return;
       const activeChannel = channel;
       sending = true;
       void activeChannel.send({ type: "broadcast", event: "y-update", payload: { update: encodeBase64(batch) } })
         .then((result) => {
           sending = false;
+          if (!alive) return;
           if (result !== "ok") {
             pendingUpdates.unshift(batch);
             setNotice("Realtime is delayed; vector updates remain queued with a local copy.");
+            retryAttempt += 1;
+            scheduleRetry();
             return;
           }
+          retryAttempt = 0;
+          if (retryTimer !== null) { window.clearTimeout(retryTimer); retryTimer = null; }
           if (pendingUpdates.length) scheduleFlush();
         })
         .catch(() => {
           sending = false;
+          if (!alive) return;
           pendingUpdates.unshift(batch);
           setNotice("Realtime is unavailable; vector updates remain queued with a local copy.");
+          retryAttempt += 1;
+          scheduleRetry();
         });
+    };
+    scheduleRetry = () => {
+      if (retryTimer !== null || !alive || !subscribed || pendingUpdates.length === 0) return;
+      retryTimer = window.setTimeout(() => {
+        retryTimer = null;
+        flushUpdates();
+      }, realtimeRetryDelay(retryAttempt - 1));
     };
     scheduleFlush = () => {
       if (!subscribed || pendingUpdates.length === 0) return;
@@ -109,6 +125,7 @@ export function useBoardRealtime({
         if (JSON.stringify(next) !== JSON.stringify(documentRef.current)) onDocumentRef.current(next);
         return;
       }
+      if (!subscribed) return;
       pendingUpdates.push(update);
       scheduleFlush();
     };
@@ -127,7 +144,10 @@ export function useBoardRealtime({
         config: { private: true, presence: { key: data.user.id } },
       });
       channel.on("broadcast", { event: "y-update" }, ({ payload }) => {
-        if (typeof payload?.update !== "string") return;
+        if (typeof payload?.update !== "string" || payload.update.length > MAX_REALTIME_UPDATE_BASE64_CHARS) {
+          setNotice("A collaborator update exceeded the realtime limit. The cloud snapshot is saved separately.");
+          return;
+        }
         try { Y.applyUpdate(shared, decodeBase64(payload.update), REMOTE_ORIGIN); }
         catch { setNotice("A collaborator update could not be read. Reload this board to resync."); }
       });
@@ -139,6 +159,8 @@ export function useBoardRealtime({
         if (!alive) return;
         if (status === "SUBSCRIBED") {
           subscribed = true;
+          retryAttempt = 0;
+          if (retryTimer !== null) { window.clearTimeout(retryTimer); retryTimer = null; }
           setConnection("connected");
           await channel?.track({ user_id: data.user.id, name: String(data.user.user_metadata.full_name ?? data.user.email ?? "Likhio user"), online_at: new Date().toISOString() });
           pendingUpdates.length = 0;
@@ -159,6 +181,7 @@ export function useBoardRealtime({
       alive = false;
       subscribed = false;
       if (flushTimer !== null) window.clearTimeout(flushTimer);
+      if (retryTimer !== null) window.clearTimeout(retryTimer);
       shared.off("update", handleUpdate);
       if (channel) void supabase.removeChannel(channel);
       shared.destroy();
