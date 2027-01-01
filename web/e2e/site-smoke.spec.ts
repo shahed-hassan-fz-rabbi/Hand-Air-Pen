@@ -40,6 +40,15 @@ test("main website routes render without horizontal overflow across screen sizes
   await expect(page).toHaveURL(/\/templates$/);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.getByLabel("Open site navigation").click();
+  const mobileNav = page.getByRole("navigation", { name: "Mobile navigation" });
+  await expect(mobileNav.getByRole("link", { name: "Sign in" })).toBeVisible();
+  await mobileNav.getByRole("link", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/auth\/sign-up$/);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   await page.screenshot({ path: testInfo.outputPath("homepage-desktop.png"), fullPage: true });

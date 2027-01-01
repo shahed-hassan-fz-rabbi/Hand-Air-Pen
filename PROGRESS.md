@@ -1,5 +1,14 @@
 # Progress
 
+## 2027-01-01 — Session-aware website navigation
+
+| Status | Work |
+| --- | --- |
+| Completed | Replaced static marketing auth buttons with a responsive navigation component that follows Supabase session changes. Guests get Sign in/Create account; signed-in users get Workspace, Account settings, and Sign out. Sign-out failures show an actionable message, and mobile navigation has accessible expanded/closed states. |
+| Tested | Mobile guest navigation and account-creation routing pass in Playwright; 15 public/auth/workspace routes were checked at five viewport widths. TypeScript and ESLint pass; 42 unit tests pass; production build passes; 4 Playwright tests pass and the local LiveKit test is skipped without Docker. |
+| Remaining | Hosted Supabase login/logout and signed-in navbar behavior still need a reachable staging project and real authenticated session. |
+| Production verified | No. |
+
 ## 2027-01-01 — Website usability and route audit
 
 | Status | Work |

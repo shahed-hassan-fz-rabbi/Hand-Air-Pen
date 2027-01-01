@@ -7,6 +7,7 @@ Status is based on the checked-in code, not the product brief. **Implemented** m
 | Product area | Feature | Status | Current implementation / gap |
 | --- | --- | --- | --- |
 | Public website | Branded responsive homepage | Partial | Responsive Likhio homepage has a local-first board preview, shared product navigation and footer; copy and release links still need product/legal review. |
+| Public website | Session-aware auth navigation | Partial | The navbar follows browser Supabase session changes and shows guest registration/login or signed-in workspace/account/sign-out actions. Mobile guest navigation is browser-tested; hosted signed-in and sign-out sessions remain unverified. |
 | Public website | Interactive live Air Writing demo | Planned | Air Writing works inside the browser board after explicit camera activation; no homepage demo flow. |
 | Public website | Features, solutions, education, templates, pricing, download, about, contact, and help | Partial | Dedicated responsive routes exist. Three template starters work; pricing, public download, and customer support are explicitly unavailable until their services are ready. Tutorials and legal pages remain absent. |
 | Browser workspace | Guest use without signup | Implemented | Temporary boards work locally in the current browser without an account. |

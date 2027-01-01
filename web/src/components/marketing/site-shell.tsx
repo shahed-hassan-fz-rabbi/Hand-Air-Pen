@@ -1,8 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
 import { BrandLogo } from "@/components/layout/brand-logo";
-import { Button } from "@/components/ui/button";
+import { MarketingNavActions } from "@/components/marketing/marketing-nav-actions";
 
 const primaryLinks = [
   { href: "/features", label: "Features" },
@@ -34,19 +33,7 @@ export function MarketingHeader({ active }: { active?: string }) {
       {primaryLinks.map((item) => <Link key={item.href} href={item.href} aria-current={active === item.href ? "page" : undefined} className={`rounded-md py-2 transition-colors hover:text-[var(--primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${active === item.href ? "text-[var(--primary)]" : ""}`}>{item.label}</Link>)}
       <Link href="/download" aria-current={active === "/download" ? "page" : undefined} className="rounded-md py-2 font-semibold text-[var(--muted-ink)] transition-colors hover:text-[var(--primary)]">Download</Link>
     </nav>
-    <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-      <Button asChild variant="ghost" size="small" className="hidden lg:inline-flex"><Link href="/auth/sign-in">Sign in</Link></Button>
-      <Button asChild variant="primary" size="small" className="max-[420px]:hidden"><Link href="/board/new">Start a board <ArrowRight size={15} aria-hidden="true" /></Link></Button>
-      <details className="relative xl:hidden">
-        <summary aria-label="Open site navigation" className="grid h-10 w-10 list-none place-items-center rounded-xl border border-[var(--line)] text-[var(--primary)] hover:bg-[var(--accent-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]">
-          <span aria-hidden="true" className="flex flex-col gap-[4px]"><span className="h-[1.5px] w-[17px] bg-current" /><span className="h-[1.5px] w-[17px] bg-current" /><span className="h-[1.5px] w-[17px] bg-current" /></span>
-        </summary>
-        <nav aria-label="Mobile navigation" className="panel-float absolute right-0 top-12 grid max-h-[calc(100dvh-76px)] w-56 gap-1 overflow-y-auto rounded-2xl border border-[var(--line)] bg-white p-2 text-sm font-semibold">
-          {[...primaryLinks, { href: "/download", label: "Download" }, { href: "/help", label: "Help center" }, { href: "/workspace", label: "Workspace" }, { href: "/auth/sign-in", label: "Sign in" }].map((item) => <Link key={item.href} href={item.href} className="rounded-xl px-3 py-2.5 hover:bg-[var(--accent-soft)] focus-visible:outline-2 focus-visible:outline-[var(--accent)]">{item.label}</Link>)}
-          <Link href="/board/new" className="rounded-xl px-3 py-2.5 text-[var(--primary)] hover:bg-[var(--accent-soft)]">Start a board</Link>
-        </nav>
-      </details>
-    </div>
+    <MarketingNavActions />
   </header>;
 }
 

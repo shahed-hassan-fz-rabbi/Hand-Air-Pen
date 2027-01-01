@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — session-aware website navigation
+
+- Connect the marketing header to Supabase session changes. Guests see Sign in/Create account; signed-in users see Workspace, Account settings, and Sign out.
+- Add a visible sign-out error state, pending-session feedback, and accessible mobile menu state.
+- Extend the mobile browser test to verify the account creation route and keep generated Playwright reports out of ESLint source scans.
+
 ## Unreleased — website usability pass
 
 - Add production-browser coverage for 15 marketing, auth, workspace, and classroom-start routes at 320, 390, 768, 1024, and 1440px; check mobile navigation, page errors, and horizontal overflow.

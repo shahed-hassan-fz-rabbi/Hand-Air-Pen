@@ -1,5 +1,12 @@
 # Test report
 
+## Session-aware website navigation — 2027-01-01
+
+- Added responsive navbar behavior for guest and signed-in Supabase sessions, including account/workspace links and sign-out. Added a pending-session state to avoid briefly presenting guest actions while an existing session is checked.
+- Playwright confirms mobile guest navigation exposes Sign in/Create account and that Create account opens the registration page. The existing route smoke test checks 15 routes at 320, 390, 768, 1024, and 1440 CSS pixels and reports no horizontal overflow or uncaught page errors.
+- `cd web && npm run typecheck`: passed. `cd web && npm run lint`: passed after excluding generated Playwright trace/report artifacts. `cd web && npm test`: 42 passed. `cd web && npm run test:e2e`: production build passed; 4 E2E passed, 1 LiveKit test skipped because Docker/loopback LiveKit was unavailable.
+- Hosted sign-in, session refresh, and sign-out were not verified because staging Supabase authentication could not be exercised in this environment.
+
 ## Website usability pass — 2027-01-01
 
 - Added route/responsive browser coverage for 15 marketing, auth, workspace, and classroom-start routes at 320, 390, 768, 1024, and 1440 CSS pixels. The test checks route response, main heading, horizontal overflow, page errors, and the mobile navigation link to Templates.
