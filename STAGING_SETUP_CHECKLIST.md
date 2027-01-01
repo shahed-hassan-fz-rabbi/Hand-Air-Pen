@@ -1,6 +1,15 @@
 # Likhio web staging setup checklist
 
-This checklist is based on the current web source. No hosted project, secret, or deployment is configured. Add values directly in the provider dashboard; do not paste secrets into chat or commit them.
+This checklist is based on the current web source and observed staging checks. The Supabase staging project exists and is linked locally; hosted migrations and deployment are still blocked. Add values directly in the provider dashboard; do not paste secrets into chat or commit them.
+
+## Observed staging status
+
+- Supabase project `likhio` (`dzoiaqdixoukmniazaeb`) is `ACTIVE_HEALTHY` in `eu-west-2` and is the linked CLI target.
+- Remote migration history is not verified. `supabase migration list --remote` currently returns `403 Missing required permission(s): database_write`; the CLI process had no `SUPABASE_ACCESS_TOKEN`, so it used the saved CLI login. No remote dry run or migration has run.
+- `web/.env.local` contains a Supabase URL and publishable key, but the URL currently targets the local stack (`127.0.0.1:54321`). The key was not displayed or copied into this document.
+- The supplied hosted API hostname failed DNS resolution from the development machine during this check. Hosted Auth and PostgREST requests therefore could not be verified from this machine.
+- Local checks: typecheck and lint passed; Vitest passed 18 tests across 4 files; production build passed; Playwright passed 2 offline browser tests and skipped 1 LiveKit classroom test because LiveKit credentials are not configured.
+- Signup, login, logout, cloud board persistence, hosted RLS, and storage policies remain unverified until the hosted project is reachable and remote migration access is available.
 
 ## Current runtime variables
 
