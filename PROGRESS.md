@@ -5,7 +5,7 @@
 | Status | Work |
 | --- | --- |
 | Completed | Added host/join token response `Cache-Control: private, no-store`; reject LiveKit URLs containing username/password/query/fragment data before returning the endpoint to browsers. |
-| Tested | Added 8 classroom API route tests for room creation, guest join, host authorization, removal/end actions, and validation; added 3 LiveKit config tests. Typecheck, lint, all 38 unit tests, and production build passed. |
+| Tested | Added 8 classroom API route tests for room creation, guest join, host authorization, removal/end actions, and validation; added 3 LiveKit config tests. Typecheck, lint, all 40 unit tests, and production build passed. |
 | Tested | Playwright passed 2 offline browser tests. The classroom media test was skipped because Docker/loopback LiveKit was unavailable in this environment. An earlier 3-test run with the local LiveKit service is recorded below and remains simulated same-device evidence. |
 | Remaining | Hosted Supabase access/URL, hosted LiveKit, real devices, native browser share picker, external-network and physical camera/microphone checks. |
 | Production verified | None. |
@@ -26,6 +26,14 @@
 | Completed | Keep queued updates when a batch reaches the Realtime transport limit, retry transient send failures with capped exponential backoff, resume from current Yjs state after reconnect, and bound inbound decoding before allocating binary data. |
 | Tested | Added unit coverage for multi-batch delivery preserving final Yjs state, oversized update handling, and retry delay caps. Full unit suite now has 38 passing tests. |
 | Remaining | Hosted broadcast behavior, offline recovery with two authenticated accounts, and real network interruption tests need reachable staging and independent sessions. |
+
+## 2026-12-22 — Cloud snapshot retry recovery
+
+| Status | Work |
+| --- | --- |
+| Completed | Transient snapshot-save failures now keep the latest IndexedDB-persisted board queued and retry with capped exponential backoff. A failed conflict refresh retries without dropping the local copy; read-only board access stops futile cloud retries. Retry timers are cleared when the board editor unmounts. |
+| Tested | Added two unit checks for snapshot retry timing. Typecheck, lint, and all 40 unit tests pass; production build passes. Playwright passes both offline tests; the LiveKit test remains skipped without Docker. |
+| Remaining | Hosted Supabase retry/conflict behavior and two-account offline/reconnect tests require the staging URL and database permission. |
 
 ## 2026-12-22 — Real-world testing preparation and hosted staging readiness
 

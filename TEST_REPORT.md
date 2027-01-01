@@ -14,6 +14,12 @@
 - `npm run typecheck`, `npm run lint`, and `npm test` passed; Vitest reports 38 tests across 7 files.
 - `npm run test:e2e`: production build passed, both offline browser tests passed, and the LiveKit classroom E2E was skipped because Docker is unavailable. Hosted Realtime and two-account reconnect remain unverified.
 
+## Cloud snapshot retry recovery — 2026-12-22
+
+- Transient snapshot save and conflict-refresh failures retain the latest device board and retry with capped exponential backoff while the board stays online. Read-only roles do not retry indefinitely; unmount cleanup clears pending retry timers.
+- Added retry-policy tests. Final `npm run typecheck`, `npm run lint` (zero warnings/errors), and `npm test` pass; Vitest reports 40 tests across 8 files.
+- Final `npm run test:e2e` production build passed; both offline browser tests passed and the LiveKit classroom test was skipped because Docker is unavailable. No hosted Supabase retry or conflict test ran.
+
 ## Classroom API hardening and current environment recheck — 2026-12-22
 
 - Added server-route tests for classroom creation, guest joining, room management authorization, participant removal, ending a room, validation failures, and service configuration failures. Token responses use `private, no-store`; LiveKit URLs with embedded credentials, query strings, or fragments are rejected so they cannot be returned to browsers.

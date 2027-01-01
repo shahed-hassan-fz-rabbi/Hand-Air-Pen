@@ -22,6 +22,7 @@ import { loadCloudBoard, saveCloudSnapshot } from "@/lib/supabase/boards";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { useBoardRealtime } from "@/components/board/use-board-realtime";
 import { mergeBoardDocuments } from "@/lib/yjs-board";
+import { cloudSnapshotRetryDelay } from "@/lib/cloud-sync-retry";
 
 const TOOLBAR: { id: CanvasTool; label: string; shortcut?: string; icon: LucideIcon }[] = [
   { id: "select", label: "Select", shortcut: "V", icon: MousePointer2 },
@@ -90,6 +91,9 @@ export function BoardEditor() {
   const cloudTarget = useRef<{ id: string; revision: number } | null>(null);
   const pendingCloudDocument = useRef<BoardDocument | null>(null);
   const cloudSyncRunning = useRef(false);
+  const cloudSyncRetry = useRef({ timer: null as number | null, attempt: 0 });
+  const flushCloudQueueRef = useRef<() => Promise<void>>(async () => undefined);
+  const cloudEditorMounted = useRef(false);
   const [isCloudBoard, setIsCloudBoard] = useState(false);
   const [cloudBoardId, setCloudBoardId] = useState<string | null>(null);
   const [connectivityMode, setConnectivityMode] = useState<ConnectivityMode>("offline");
@@ -159,9 +163,20 @@ export function BoardEditor() {
     setBoard(next);
     setStatus("Live collaborator update received");
   }, []);
+  const scheduleCloudSyncRetry = useCallback(() => {
+    const retry = cloudSyncRetry.current;
+    if (!cloudEditorMounted.current || retry.timer !== null || !navigator.onLine || connectivityMode !== "low-bandwidth") return;
+    const delay = cloudSnapshotRetryDelay(retry.attempt);
+    retry.attempt = Math.min(retry.attempt + 1, 6);
+    retry.timer = window.setTimeout(() => {
+      retry.timer = null;
+      void flushCloudQueueRef.current();
+    }, delay);
+  }, [connectivityMode]);
   const flushCloudQueue = useCallback(async () => {
     if (connectivityMode !== "low-bandwidth" || !navigator.onLine || cloudSyncRunning.current || !cloudTarget.current) return;
     cloudSyncRunning.current = true;
+    let retryAfterFailure = false;
     try {
       let record = await getBoard(boardId);
       if (record?.cloudConflict && !record.cloudConflict.resolved) {
@@ -178,38 +193,74 @@ export function BoardEditor() {
           const revision = await saveCloudSnapshot(target.id, target.revision, snapshot);
           target.revision = revision;
           await updateBoardCloudState(boardId, { cloudId: target.id, cloudRevision: revision, cloudBaseDocument: snapshot, cloudSyncPending: boardRef.current !== snapshot, cloudConflict: null });
+          cloudSyncRetry.current.attempt = 0;
+          if (cloudSyncRetry.current.timer !== null) {
+            window.clearTimeout(cloudSyncRetry.current.timer);
+            cloudSyncRetry.current.timer = null;
+          }
           if (boardRef.current === snapshot) setStatus("Saved on this device and synced with the cloud");
         } catch (reason) {
           const message = reason instanceof Error ? reason.message : "Cloud sync failed. Your device copy is safe.";
           if (message.includes("Another session saved a newer version")) {
-            const remote = await loadCloudBoard(target.id);
-            record = await getBoard(boardId);
-            if (remote && record) {
-              const conflict: BoardConflict = {
-                baseDocument: record.cloudBaseDocument ?? snapshot,
-                localDocument: boardRef.current ?? record.document,
-                remoteDocument: remote.document,
-                remoteRevision: remote.revision,
-                detectedAt: Date.now(),
-              };
+            try {
+              const remote = await loadCloudBoard(target.id);
+              record = await getBoard(boardId);
+              if (remote && record) {
+                const conflict: BoardConflict = {
+                  baseDocument: record.cloudBaseDocument ?? snapshot,
+                  localDocument: boardRef.current ?? record.document,
+                  remoteDocument: remote.document,
+                  remoteRevision: remote.revision,
+                  detectedAt: Date.now(),
+                };
+                pendingCloudDocument.current = null;
+                let conflictBackupSaved = true;
+                try { await updateBoardCloudState(boardId, { cloudSyncPending: true, cloudConflict: conflict }); }
+                catch { conflictBackupSaved = false; }
+                setCloudConflict(conflict);
+                setStatus(conflictBackupSaved
+                  ? "Cloud changed elsewhere. Choose how to preserve both versions."
+                  : "Conflict found. Your device copy remains saved; keep this board open while resolving it.");
+                break;
+              }
               pendingCloudDocument.current = null;
-              await updateBoardCloudState(boardId, { cloudSyncPending: true, cloudConflict: conflict });
-              setCloudConflict(conflict);
-              setStatus("Cloud changed elsewhere. Choose how to preserve both versions.");
-              break;
+              try { await updateBoardCloudState(boardId, { cloudSyncPending: false, cloudConflict: null }); } catch { /* The saved local document remains available. */ }
+              setStatus("This cloud board is no longer available. Your device copy is still saved.");
+            } catch {
+              pendingCloudDocument.current = boardRef.current ?? snapshot;
+              try { await updateBoardCloudState(boardId, { cloudSyncPending: true }); } catch { /* The earlier local snapshot remains saved. */ }
+              setStatus("Could not check the newer cloud version. Your device copy is safe; retrying.");
+              retryAfterFailure = true;
             }
+          } else if (message.includes("view access")) {
+            pendingCloudDocument.current = null;
+            try { await updateBoardCloudState(boardId, { cloudSyncPending: false }); } catch { /* Local board edits are still available on this device. */ }
+            setStatus(message);
           } else {
             pendingCloudDocument.current = boardRef.current ?? snapshot;
-            await updateBoardCloudState(boardId, { cloudSyncPending: true });
+            try { await updateBoardCloudState(boardId, { cloudSyncPending: true }); } catch { /* Keep retrying from the already-saved board document. */ }
+            retryAfterFailure = true;
+            setStatus(message);
           }
-          if (boardRef.current === snapshot || message.includes("Another session saved a newer version")) setStatus(message);
           break;
         }
       }
     } finally {
       cloudSyncRunning.current = false;
+      if (retryAfterFailure) scheduleCloudSyncRetry();
     }
-  }, [boardId, connectivityMode]);
+  }, [boardId, connectivityMode, scheduleCloudSyncRetry]);
+  useEffect(() => { flushCloudQueueRef.current = flushCloudQueue; }, [flushCloudQueue]);
+
+  useEffect(() => {
+    const retry = cloudSyncRetry.current;
+    cloudEditorMounted.current = true;
+    return () => {
+      cloudEditorMounted.current = false;
+      if (retry.timer !== null) window.clearTimeout(retry.timer);
+      retry.timer = null;
+    };
+  }, []);
 
   useEffect(() => {
     const updateNetworkState = () => {
