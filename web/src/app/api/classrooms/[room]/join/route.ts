@@ -27,7 +27,10 @@ export async function POST(request: Request, context: { params: Promise<{ room: 
     } catch { /* An active room without owner metadata cannot issue a join token. */ }
     if (!hostIdentity) return NextResponse.json({ error: "The host is still setting up this room. Try again in a moment." }, { status: 409 });
     const { token, identity } = await createRoomToken(config, room, displayName, "guest");
-    return NextResponse.json({ room, url: config.url, token, identity, hostIdentity, displayName, role: "guest" });
+    return NextResponse.json(
+      { room, url: config.url, token, identity, hostIdentity, displayName, role: "guest" },
+      { headers: { "Cache-Control": "private, no-store" } },
+    );
   } catch {
     return NextResponse.json({ error: "Could not join the classroom. Check the link and network, then retry." }, { status: 503 });
   }

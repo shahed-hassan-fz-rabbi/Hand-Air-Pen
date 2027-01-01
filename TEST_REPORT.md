@@ -1,5 +1,14 @@
 # Test report
 
+## Classroom API hardening and current environment recheck — 2026-12-22
+
+- Added server-route tests for classroom creation, guest joining, room management authorization, participant removal, ending a room, validation failures, and service configuration failures. Token responses use `private, no-store`; LiveKit URLs with embedded credentials, query strings, or fragments are rejected so they cannot be returned to browsers.
+- `cd web && npm run typecheck`: passed.
+- `cd web && npm run lint`: passed with zero warnings or errors.
+- `cd web && npm test`: 29 tests passed across 6 files, including 8 classroom route tests and 3 LiveKit configuration tests.
+- `cd web && npm run test:e2e`: optimized production build passed; 2 offline Playwright tests passed and 1 LiveKit classroom test was skipped because Docker/loopback LiveKit was unavailable in this environment. A prior run with the local LiveKit service passed all 3 E2E tests; this current run does not repeat that media evidence.
+- Hosted authentication, database migration history, cloud board persistence, and cross-user isolation remain blocked/unverified; this check did not touch the remote database or any paid service.
+
 ## Real-world testing preparation and local screen sharing — 2026-12-22
 
 - `cd web && npm run typecheck`: passed.

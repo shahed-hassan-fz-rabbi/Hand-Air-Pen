@@ -1,5 +1,15 @@
 # Progress
 
+## 2026-12-22 — Classroom API hardening and current environment recheck
+
+| Status | Work |
+| --- | --- |
+| Completed | Added host/join token response `Cache-Control: private, no-store`; reject LiveKit URLs containing username/password/query/fragment data before returning the endpoint to browsers. |
+| Tested | Added 8 classroom API route tests for room creation, guest join, host authorization, removal/end actions, validation, and failure responses; added 3 LiveKit config tests. Typecheck, lint, all 29 unit tests, and production build passed. |
+| Tested | Playwright passed 2 offline browser tests. The classroom media test was skipped because Docker/loopback LiveKit was unavailable in this environment. An earlier 3-test run with the local LiveKit service is recorded below and remains simulated same-device evidence. |
+| Remaining | Hosted Supabase access/URL, hosted LiveKit, real devices, native browser share picker, external-network and physical camera/microphone checks. |
+| Production verified | None. |
+
 ## 2026-12-22 — Real-world testing preparation and hosted staging readiness
 
 | Status | Work |

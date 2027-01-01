@@ -17,6 +17,7 @@ export function getLiveKitConfig(): LiveKitConfig | null {
   try {
     const parsed = new URL(url);
     if (parsed.protocol !== "ws:" && parsed.protocol !== "wss:" && parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+    if (parsed.username || parsed.password || parsed.search || parsed.hash) return null;
     const httpUrl = url.replace(/^wss:/, "https:").replace(/^ws:/, "http:").replace(/\/$/, "");
     return { url, httpUrl, apiKey, apiSecret };
   } catch {

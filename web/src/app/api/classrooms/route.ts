@@ -19,7 +19,10 @@ export async function POST(request: Request) {
     await service.createRoom({ name: room, maxParticipants: 60, emptyTimeout: 300, departureTimeout: 30 });
     const { token, identity } = await createRoomToken(config, room, displayName, "host");
     await service.updateRoomMetadata(room, JSON.stringify({ hostIdentity: identity }));
-    return NextResponse.json({ room, url: config.url, token, identity, hostIdentity: identity, displayName, role: "host" });
+    return NextResponse.json(
+      { room, url: config.url, token, identity, hostIdentity: identity, displayName, role: "host" },
+      { headers: { "Cache-Control": "private, no-store" } },
+    );
   } catch {
     return NextResponse.json({ error: "The classroom service could not start this session." }, { status: 503 });
   }
