@@ -1,5 +1,15 @@
 # Progress
 
+## 2027-01-01 — Presenter viewport follow
+
+| Status | Work |
+| --- | --- |
+| Completed | Added a shared canvas camera representation (world center and zoom), plus viewport conversion that preserves camera position across desktop and mobile canvas sizes. Hosts now broadcast debounced camera updates; guests start following, can pause/resume, and can re-request the presenter view. Hosts can force “Bring everyone to presenter view.” |
+| Completed | Added bounded runtime validation for presenter viewport/request controls and throttled host responses to requests. Remote camera application does not re-broadcast or disable following. Local pan/zoom stops follow. |
+| Tested | TypeScript and ESLint pass. Vitest reports 42 passing tests across 9 files, including viewport conversion, zoom clamping, and malformed control packets. Production build and two offline Playwright tests pass; the LiveKit classroom E2E is skipped because Docker is unavailable. |
+| Remaining | Presenter-follow interaction has not been tested between two live classroom participants; current environment does not have Docker/LiveKit. Hosted and physical-device tests remain outstanding. |
+| Production verified | No. |
+
 ## 2026-12-22 — Classroom API hardening and current environment recheck
 
 | Status | Work |

@@ -9,6 +9,8 @@ const MAX_CHUNK_COUNT = Math.ceil(MAX_CLASSROOM_UPDATE_BYTES / CLASSROOM_CHUNK_B
 export type ClassroomChatMessage = { identity: string; name: string; text: string; sentAt: number };
 export type ClassroomControl =
   | { type: "sync-request" }
+  | { type: "viewport-request" }
+  | { type: "viewport"; centerX: number; centerY: number; scale: number; force: boolean }
   | { type: "draw-permission"; identity: string; enabled: boolean }
   | { type: "raise-hand"; identity: string; name: string; raised: boolean }
   | { type: "chat"; message: ClassroomChatMessage };
@@ -133,6 +135,12 @@ export function parseClassroomControl(payload: Uint8Array): ClassroomControl | n
   if (!value || typeof value !== "object") return null;
   const message = value as Record<string, unknown>;
   if (message.type === "sync-request") return { type: "sync-request" };
+  if (message.type === "viewport-request") return { type: "viewport-request" };
+  if (message.type === "viewport" && Number.isFinite(message.centerX) && Number.isFinite(message.centerY)
+    && Math.abs(message.centerX as number) <= 1_000_000_000 && Math.abs(message.centerY as number) <= 1_000_000_000
+    && typeof message.scale === "number" && message.scale >= 0.25 && message.scale <= 4 && typeof message.force === "boolean") {
+    return { type: "viewport", centerX: message.centerX as number, centerY: message.centerY as number, scale: message.scale, force: message.force };
+  }
   if (message.type === "draw-permission" && isBoundedString(message.identity, 128) && typeof message.enabled === "boolean") {
     return { type: "draw-permission", identity: message.identity, enabled: message.enabled };
   }

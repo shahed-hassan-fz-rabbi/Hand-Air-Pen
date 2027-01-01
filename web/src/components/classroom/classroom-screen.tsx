@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Camera, CameraOff, Check, ChevronLeft, Copy, Hand, Mic, MicOff, MonitorUp, PenLine, Send, Shield, UserRound, Users, Wifi, X } from "lucide-react";
+import { Camera, CameraOff, Check, ChevronLeft, Copy, Focus, Hand, LocateFixed, Mic, MicOff, MonitorUp, PenLine, Send, Shield, UserRound, Users, Wifi, X } from "lucide-react";
 import QRCode from "qrcode";
 import { ConnectionQuality, Participant, Room, RoomEvent, Track, VideoPresets } from "livekit-client";
 import { AirWritingControl } from "@/components/board/air-writing-control";
@@ -11,6 +11,7 @@ import { CanvasSurface, type CanvasTool, type WhiteboardHandle } from "@/compone
 import { BrandLogo } from "@/components/layout/brand-logo";
 import { Button } from "@/components/ui/button";
 import { createBoardDocument, type BoardDocument } from "@/lib/board-document";
+import type { CanvasCamera } from "@/lib/coordinates";
 import { createLocalBoard, saveBoard } from "@/lib/board-store";
 import { qualityTransitionDelay, shouldAdaptToLowBandwidth } from "@/lib/classroom/network-quality";
 import { classroomUpdateBatchDelay } from "@/lib/classroom/update-batching";
@@ -108,6 +109,7 @@ export function ClassroomScreen({ roomFromUrl }: { roomFromUrl?: string }) {
   const [lowBandwidth, setLowBandwidth] = useState(false);
   const [manualLowBandwidth, setManualLowBandwidth] = useState(false);
   const [connectionQuality, setConnectionQuality] = useState<ConnectionQuality>(ConnectionQuality.Unknown);
+  const [followingPresenter, setFollowingPresenter] = useState(true);
   const [activePresenter, setActivePresenter] = useState("");
   const [qrData, setQrData] = useState("");
   const roomRef = useRef<Room | null>(null);
@@ -119,6 +121,9 @@ export function ClassroomScreen({ roomFromUrl }: { roomFromUrl?: string }) {
   const allCanDrawRef = useRef(true);
   const boardLocalId = useRef<string | null>(null);
   const canvasRef = useRef<WhiteboardHandle>(null);
+  const followPresenterRef = useRef(true);
+  const viewportBroadcastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const viewportRequestsByPeerRef = useRef(new Map<string, number>());
   const chunkAssembler = useRef(new ClassroomUpdateAssembler());
   const pendingClassroomUpdates = useRef<Uint8Array[]>([]);
   const classroomUpdateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -144,10 +149,45 @@ export function ClassroomScreen({ roomFromUrl }: { roomFromUrl?: string }) {
   useEffect(() => () => {
     if (qualityTimerRef.current) clearTimeout(qualityTimerRef.current);
     if (classroomUpdateTimerRef.current) clearTimeout(classroomUpdateTimerRef.current);
+    if (viewportBroadcastTimerRef.current) clearTimeout(viewportBroadcastTimerRef.current);
     chunkAssembler.current.clear();
     roomRef.current?.disconnect();
     ydocRef.current?.destroy();
   }, []);
+
+  function publishViewport(force = false, destinationIdentities?: string[]) {
+    const camera = canvasRef.current?.getCamera();
+    const room = roomRef.current;
+    if (!camera || !room) return;
+    const control: ClassroomControl = { type: "viewport", centerX: camera.center.x, centerY: camera.center.y, scale: camera.scale, force };
+    void room.localParticipant.publishData(new TextEncoder().encode(JSON.stringify(control)), { reliable: true, topic: CONTROL_TOPIC, destinationIdentities });
+  }
+
+  function handleViewportChange(camera: CanvasCamera) {
+    if (role === "guest") {
+      if (followPresenterRef.current) {
+        followPresenterRef.current = false;
+        setFollowingPresenter(false);
+      }
+      return;
+    }
+    if (role !== "host" || !roomRef.current) return;
+    if (viewportBroadcastTimerRef.current) clearTimeout(viewportBroadcastTimerRef.current);
+    viewportBroadcastTimerRef.current = setTimeout(() => {
+      viewportBroadcastTimerRef.current = null;
+      const room = roomRef.current;
+      if (!room) return;
+      const control: ClassroomControl = { type: "viewport", centerX: camera.center.x, centerY: camera.center.y, scale: camera.scale, force: false };
+      void room.localParticipant.publishData(new TextEncoder().encode(JSON.stringify(control)), { reliable: true, topic: CONTROL_TOPIC });
+    }, 100);
+  }
+
+  function togglePresenterFollow() {
+    const next = !followPresenterRef.current;
+    followPresenterRef.current = next;
+    setFollowingPresenter(next);
+    if (next) void sendControl({ type: "viewport-request" });
+  }
 
   function queueClassroomUpdate(room: Room, update: Uint8Array, destinationIdentities?: string[]) {
     pendingClassroomUpdates.current.push(update);
@@ -166,7 +206,10 @@ export function ClassroomScreen({ roomFromUrl }: { roomFromUrl?: string }) {
   async function connect(next: Credentials) {
     chunkAssembler.current.clear();
     syncRequestsByPeerRef.current.clear();
+    viewportRequestsByPeerRef.current.clear();
     lastSyncResponseAtRef.current = 0;
+    followPresenterRef.current = next.role === "guest";
+    setFollowingPresenter(next.role === "guest");
     const localDocument = next.role === "host" ? createBoardDocument("Live classroom board") : createBoardDocument("Live classroom board");
     const localId = await createLocalBoard(localDocument);
     boardLocalId.current = localId;
@@ -186,6 +229,7 @@ export function ClassroomScreen({ roomFromUrl }: { roomFromUrl?: string }) {
         if (allCanDrawRef.current) allowedDrawersRef.current.add(participant.identity);
         void publishChunks(mediaRoom, Y.encodeStateAsUpdate(doc), [participant.identity]).catch(() => setStatus("Board sync could not send the current snapshot."));
         void mediaRoom.localParticipant.publishData(new TextEncoder().encode(JSON.stringify({ type: "draw-permission", identity: participant.identity, enabled: allCanDraw } satisfies ClassroomControl)), { reliable: true, topic: CONTROL_TOPIC, destinationIdentities: [participant.identity] });
+        publishViewport(false, [participant.identity]);
       }
     });
     mediaRoom.on(RoomEvent.ParticipantDisconnected, (participant) => {
@@ -268,6 +312,23 @@ export function ClassroomScreen({ roomFromUrl }: { roomFromUrl?: string }) {
             void publishChunks(mediaRoom, Y.encodeStateAsUpdate(doc), [participant.identity]).catch(() => setStatus("Board sync could not send the current snapshot."));
           }
         }
+        if (message.type === "viewport-request" && next.role === "host") {
+          const now = Date.now();
+          const peerLastRequested = viewportRequestsByPeerRef.current.get(participant.identity) ?? 0;
+          if (now - peerLastRequested >= 250) {
+            viewportRequestsByPeerRef.current.set(participant.identity, now);
+            publishViewport(false, [participant.identity]);
+          }
+        }
+        if (message.type === "viewport" && next.role === "guest" && participant.identity === hostIdentityRef.current) {
+          if (message.force) {
+            followPresenterRef.current = true;
+            setFollowingPresenter(true);
+          }
+          if (message.force || followPresenterRef.current) {
+            canvasRef.current?.setCamera({ center: { x: message.centerX, y: message.centerY }, scale: message.scale });
+          }
+        }
         if (message.type === "draw-permission" && next.role === "guest" && participant.identity === hostIdentityRef.current && message.identity === next.identity) { drawPermissionRef.current = message.enabled; setCanDraw(message.enabled); }
         if (message.type === "raise-hand" && next.role === "host") {
           const trusted = { ...message, identity: participant.identity, name: participant.name || "Participant" };
@@ -312,6 +373,7 @@ export function ClassroomScreen({ roomFromUrl }: { roomFromUrl?: string }) {
       if (next.role === "host") allowedDrawersRef.current.add(next.identity);
       if (next.role === "guest") {
         await mediaRoom.localParticipant.publishData(new TextEncoder().encode(JSON.stringify({ type: "sync-request" } satisfies ClassroomControl)), { reliable: true, topic: CONTROL_TOPIC });
+        await mediaRoom.localParticipant.publishData(new TextEncoder().encode(JSON.stringify({ type: "viewport-request" } satisfies ClassroomControl)), { reliable: true, topic: CONTROL_TOPIC });
       }
     } catch (reason) {
       roomRef.current = null;
@@ -425,6 +487,8 @@ export function ClassroomScreen({ roomFromUrl }: { roomFromUrl?: string }) {
     roomRef.current = null;
     if (classroomUpdateTimerRef.current) clearTimeout(classroomUpdateTimerRef.current);
     classroomUpdateTimerRef.current = null;
+    if (viewportBroadcastTimerRef.current) clearTimeout(viewportBroadcastTimerRef.current);
+    viewportBroadcastTimerRef.current = null;
     pendingClassroomUpdates.current = [];
     ydocRef.current?.destroy();
     ydocRef.current = null;
@@ -479,7 +543,7 @@ export function ClassroomScreen({ roomFromUrl }: { roomFromUrl?: string }) {
           </button>)}
           <AirWritingControl canvasRef={canvasRef} sensitivity="natural" onSensitivityChange={() => undefined}/>
         </div>
-        <CanvasSurface ref={canvasRef} document={board} tool={canDraw ? tool : "hand"} color="#173c45" strokeWidth={4} selectedIndices={selected} onSelect={setSelected} onDocumentChange={updateBoard} onTextRequest={() => undefined} onZoomChange={() => undefined} onContextRequest={() => undefined} sensitivity="natural"/>
+        <CanvasSurface ref={canvasRef} document={board} tool={canDraw ? tool : "hand"} color="#173c45" strokeWidth={4} selectedIndices={selected} onSelect={setSelected} onDocumentChange={updateBoard} onTextRequest={() => undefined} onZoomChange={() => undefined} onViewportChange={handleViewportChange} onContextRequest={() => undefined} sensitivity="natural"/>
         {selectedPresenter && <div className="absolute inset-x-3 top-14 z-10 mx-auto h-[min(40vh,360px)] max-w-4xl sm:inset-x-6 sm:top-16">
           {screenPresenters.length > 1 && <label className="absolute right-2 top-2 z-10 rounded-lg bg-black/60 p-1.5 text-[10px] font-medium text-white">Presenter <select aria-label="Choose screen presenter" value={selectedPresenter.identity} onChange={(event) => setActivePresenter(event.target.value)} className="ml-1 max-w-32 bg-transparent text-white outline-none">{screenPresenters.map((presenter) => <option key={presenter.identity} value={presenter.identity} className="text-[#173c45]">{presenter.name || "Participant"}</option>)}</select></label>}
           <ScreenShareStage participant={selectedPresenter} isLocal={selectedPresenter.identity === credentials.identity}/>
@@ -492,6 +556,8 @@ export function ClassroomScreen({ roomFromUrl }: { roomFromUrl?: string }) {
           <Button variant={screenOn ? "accent" : "secondary"} size="icon" aria-label={screenOn ? "Stop sharing screen" : "Share screen"} title={screenOn ? "Stop sharing screen" : "Share screen"} onClick={() => void changeScreen()}><MonitorUp size={17}/></Button>
           <Button variant={lowBandwidth ? "accent" : "secondary"} size="icon" aria-label={lowBandwidth ? "Disable low bandwidth mode" : "Enable low bandwidth mode"} title={lowBandwidth ? "Low bandwidth · 180p, 10 fps" : "Low bandwidth"} onClick={() => void changeLowBandwidth()}><Wifi size={17}/></Button>
           {role === "guest" && <Button variant={isRaised ? "accent" : "secondary"} size="icon" aria-label={isRaised ? "Lower hand" : "Raise hand"} title={isRaised ? "Lower hand" : "Raise hand"} onClick={() => void toggleHand()}>✋</Button>}
+          {role === "guest" && <Button variant={followingPresenter ? "accent" : "secondary"} size="icon" aria-label="Follow presenter" aria-pressed={followingPresenter} title={followingPresenter ? "Following presenter · click to pause" : "Follow presenter"} onClick={togglePresenterFollow}><Focus size={17}/></Button>}
+          {role === "host" && <Button variant="secondary" size="icon" aria-label="Bring everyone to presenter view" title="Bring everyone to presenter view" onClick={() => publishViewport(true)}><LocateFixed size={17}/></Button>}
         </div>
       </section>
       <aside className="flex min-h-0 flex-col bg-[#fbfdfc]">

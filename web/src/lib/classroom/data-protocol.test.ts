@@ -88,6 +88,11 @@ describe("bounded classroom data protocol", () => {
     const parse = (value: unknown) => parseClassroomControl(new TextEncoder().encode(JSON.stringify(value)));
 
     expect(parse({ type: "sync-request" })).toEqual({ type: "sync-request" });
+    expect(parse({ type: "viewport-request" })).toEqual({ type: "viewport-request" });
+    expect(parse({ type: "viewport", centerX: 120, centerY: -80, scale: 1.5, force: true })).toEqual({ type: "viewport", centerX: 120, centerY: -80, scale: 1.5, force: true });
+    expect(parse({ type: "viewport", centerX: Number.NaN, centerY: 0, scale: 1, force: false })).toBeNull();
+    expect(parse({ type: "viewport", centerX: 0, centerY: 0, scale: 7, force: true })).toBeNull();
+    expect(parse({ type: "viewport", centerX: 0, centerY: 0, scale: 1, force: "yes" })).toBeNull();
     expect(parse({ type: "raise-hand", identity: "guest", name: "Student", raised: true })).toMatchObject({ type: "raise-hand", raised: true });
     expect(parse({ type: "chat", message: { identity: "guest", name: "Student", text: "Hi", sentAt: 10 } })).toMatchObject({ type: "chat", message: { text: "Hi" } });
     expect(parse({ type: "draw-permission", identity: "guest", enabled: "yes" })).toBeNull();

@@ -3,7 +3,7 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef } from "react";
 import type { BoardDocument, BoardObject, Point, StrokeKind, StrokeObject, TextObject } from "@/lib/board-document";
 import { drawBoard, fitViewport, hitTest, orderedItemIndices, rotateSelection, scaleSelection, selectLasso, selectionBounds, translateSelection, type MovingObject, type WorldBounds } from "@/lib/canvas-renderer";
-import { normalizedCameraPoint, screenToWorld, worldToScreen, zoomAround, type CanvasPoint, type ViewportTransform } from "@/lib/coordinates";
+import { cameraFromViewport, normalizedCameraPoint, screenToWorld, viewportFromCamera, worldToScreen, zoomAround, type CanvasCamera, type CanvasPoint, type ViewportTransform } from "@/lib/coordinates";
 import { OneEuroFilter2D } from "@/lib/one-euro-filter";
 
 export type CanvasTool = "select" | "hand" | "pen" | "highlighter" | "eraser" | "sticky" | "text" | "rectangle" | "ellipse" | "line";
@@ -31,6 +31,8 @@ export interface WhiteboardHandle {
   acceptAirSample: (sample: { point: CanvasPoint; penDown: boolean; confidence?: number; latencyMs?: number; trackingFps?: number; cameraFps?: number } | null) => void;
   getDiagnostics: () => AirDiagnostics;
   zoomLevel: () => number;
+  getCamera: () => CanvasCamera | null;
+  setCamera: (camera: CanvasCamera) => void;
 }
 
 interface Props {
@@ -43,6 +45,7 @@ interface Props {
   onDocumentChange: (document: BoardDocument) => void;
   onTextRequest: (point: CanvasPoint) => void;
   onZoomChange: (scale: number) => void;
+  onViewportChange?: (camera: CanvasCamera) => void;
   onContextRequest: (x: number, y: number, hitIndex: number | null) => void;
   sensitivity: SensitivityPreset;
 }
@@ -64,12 +67,13 @@ type Gesture = {
 };
 
 export const CanvasSurface = forwardRef<WhiteboardHandle, Props>(function CanvasSurface(
-  { document, tool, color, strokeWidth, selectedIndices, onSelect, onDocumentChange, onTextRequest, onZoomChange, onContextRequest, sensitivity },
+  { document, tool, color, strokeWidth, selectedIndices, onSelect, onDocumentChange, onTextRequest, onZoomChange, onViewportChange, onContextRequest, sensitivity },
   ref,
 ) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const documentRef = useRef(document);
   const viewRef = useRef<ViewportTransform>({ scale: 1, tx: 0, ty: 0 });
+  const pendingCameraRef = useRef<CanvasCamera | null>(null);
   const sizeRef = useRef({ width: 0, height: 0, dpr: 1 });
   const gestureRef = useRef<Gesture | null>(null);
   const pointersRef = useRef(new Map<number, CanvasPoint>());
@@ -79,7 +83,7 @@ export const CanvasSurface = forwardRef<WhiteboardHandle, Props>(function Canvas
   const previewItemsRef = useRef<BoardObject[] | null>(null);
   const erasedRef = useRef(new Set<number>());
   const selectedRef = useRef(selectedIndices);
-  const callbacksRef = useRef({ onSelect, onDocumentChange, onTextRequest, onZoomChange, onContextRequest });
+  const callbacksRef = useRef({ onSelect, onDocumentChange, onTextRequest, onZoomChange, onViewportChange, onContextRequest });
   const spaceRef = useRef(false);
   const drawFrame = useRef<number | null>(null);
   const paintFallback = useRef<number | null>(null);
@@ -90,7 +94,12 @@ export const CanvasSurface = forwardRef<WhiteboardHandle, Props>(function Canvas
 
   documentRef.current = document;
   selectedRef.current = selectedIndices;
-  callbacksRef.current = { onSelect, onDocumentChange, onTextRequest, onZoomChange, onContextRequest };
+  callbacksRef.current = { onSelect, onDocumentChange, onTextRequest, onZoomChange, onViewportChange, onContextRequest };
+
+  const notifyViewport = useCallback(() => {
+    const { width, height } = sizeRef.current;
+    if (width > 0 && height > 0) callbacksRef.current.onViewportChange?.(cameraFromViewport(viewRef.current, width, height));
+  }, []);
 
   const paintNow = useCallback(() => {
     const canvas = canvasRef.current;
@@ -159,6 +168,10 @@ export const CanvasSurface = forwardRef<WhiteboardHandle, Props>(function Canvas
         const centerWorld = screenToWorld({ x: old.width / 2, y: old.height / 2 }, viewRef.current);
         viewRef.current = { ...viewRef.current, tx: width / 2 - centerWorld.x * viewRef.current.scale, ty: height / 2 - centerWorld.y * viewRef.current.scale };
       }
+      if (pendingCameraRef.current) {
+        viewRef.current = viewportFromCamera(pendingCameraRef.current, width, height);
+        pendingCameraRef.current = null;
+      }
       schedulePaint();
     };
     const observer = new ResizeObserver(resize);
@@ -171,7 +184,7 @@ export const CanvasSurface = forwardRef<WhiteboardHandle, Props>(function Canvas
       if (paintFallback.current !== null) window.clearTimeout(paintFallback.current);
       paintFallback.current = null;
     };
-  }, [schedulePaint]);
+  }, [notifyViewport, schedulePaint]);
 
   const commit = useCallback((next: BoardDocument) => {
     documentRef.current = next;
@@ -183,14 +196,16 @@ export const CanvasSurface = forwardRef<WhiteboardHandle, Props>(function Canvas
     const center = { x: sizeRef.current.width / 2, y: sizeRef.current.height / 2 };
     viewRef.current = zoomAround(viewRef.current, nextScale, anchor ?? center);
     callbacksRef.current.onZoomChange(viewRef.current.scale);
+    notifyViewport();
     schedulePaint();
-  }, [schedulePaint]);
+  }, [notifyViewport, schedulePaint]);
 
   const fit = useCallback(() => {
     viewRef.current = fitViewport(documentRef.current, sizeRef.current.width, sizeRef.current.height);
     callbacksRef.current.onZoomChange(viewRef.current.scale);
+    notifyViewport();
     schedulePaint();
-  }, [schedulePaint]);
+  }, [notifyViewport, schedulePaint]);
 
   const endAirStroke = useCallback(() => {
     const state = airRef.current;
@@ -241,7 +256,17 @@ export const CanvasSurface = forwardRef<WhiteboardHandle, Props>(function Canvas
     acceptAirSample,
     getDiagnostics: () => ({ ...diagnosticsRef.current, raw: diagnosticsRef.current.raw ? { ...diagnosticsRef.current.raw } : null, filtered: diagnosticsRef.current.filtered ? { ...diagnosticsRef.current.filtered } : null }),
     zoomLevel: () => viewRef.current.scale,
-  }), [acceptAirSample, fit, setZoom]);
+    getCamera: () => sizeRef.current.width > 0 && sizeRef.current.height > 0 ? cameraFromViewport(viewRef.current, sizeRef.current.width, sizeRef.current.height) : null,
+    setCamera: (camera) => {
+      if (sizeRef.current.width <= 0 || sizeRef.current.height <= 0) {
+        pendingCameraRef.current = camera;
+        return;
+      }
+      viewRef.current = viewportFromCamera(camera, sizeRef.current.width, sizeRef.current.height);
+      callbacksRef.current.onZoomChange(viewRef.current.scale);
+      schedulePaint();
+    },
+  }), [acceptAirSample, fit, schedulePaint, setZoom]);
 
   function localPoint(event: React.PointerEvent<HTMLCanvasElement> | React.WheelEvent<HTMLCanvasElement> | React.MouseEvent<HTMLCanvasElement>): CanvasPoint {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -375,6 +400,7 @@ export const CanvasSurface = forwardRef<WhiteboardHandle, Props>(function Canvas
         const anchor = gesture.startWorld;
         viewRef.current = { scale, tx: centroid.x - anchor.x * scale, ty: centroid.y - anchor.y * scale };
         callbacksRef.current.onZoomChange(scale);
+        notifyViewport();
       }
       schedulePaint();
       return;
@@ -383,6 +409,7 @@ export const CanvasSurface = forwardRef<WhiteboardHandle, Props>(function Canvas
     if (gesture.mode === "pan") {
       viewRef.current = { ...viewRef.current, tx: viewRef.current.tx + screen.x - gesture.lastScreen.x, ty: viewRef.current.ty + screen.y - gesture.lastScreen.y };
       gesture.lastScreen = screen;
+      notifyViewport();
     } else if (gesture.mode === "draw" && draftRef.current && draftRef.current.type !== "text") {
       const draft = draftRef.current;
       const events = event.nativeEvent.getCoalescedEvents?.() ?? [event.nativeEvent];
@@ -463,6 +490,7 @@ export const CanvasSurface = forwardRef<WhiteboardHandle, Props>(function Canvas
       const dx = event.shiftKey && !event.deltaX ? event.deltaY : event.deltaX;
       const dy = event.shiftKey && !event.deltaX ? 0 : event.deltaY;
       viewRef.current = { ...viewRef.current, tx: viewRef.current.tx - dx, ty: viewRef.current.ty - dy };
+      notifyViewport();
       schedulePaint();
     }
   }

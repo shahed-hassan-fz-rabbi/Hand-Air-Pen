@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — presenter follow
+
+- Share the classroom camera as a world center and zoom level so students on different screen sizes can follow the same board area.
+- Add guest follow pause/resume and a host control to bring everyone to the current presenter viewport.
+- Stop guest follow when they pan or zoom manually; do not echo host camera updates back into the room.
+- Validate and throttle viewport control packets; add coordinate and protocol tests. Live multi-context classroom behavior is not verified in the current environment.
+
 ## Unreleased — screen sharing and staging preparation
 
 - Add a shared-screen presentation stage that makes remote screen tracks readable alongside the collaborative board, with presenter selection when multiple participants share.

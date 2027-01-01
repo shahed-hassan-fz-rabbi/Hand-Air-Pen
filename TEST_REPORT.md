@@ -1,5 +1,14 @@
 # Test report
 
+## Presenter viewport follow — 2027-01-01
+
+- Added a device-size-independent classroom camera payload (world center and zoom), cross-viewport conversion, host debounced viewport broadcasts, guest follow/pause/resume, a request-current-view path, and host “Bring everyone to presenter view.” Manually panning or zooming a guest canvas pauses following; forced host view updates resume it.
+- Added coordinate tests for transfer from a 1440×900 presenter canvas to a 390×844 student canvas and for zoom bounds. Expanded classroom control tests for valid, malformed, out-of-range, and wrong-type viewport messages.
+- `cd web && npm run typecheck`: passed.
+- `cd web && npm run lint`: passed without warnings.
+- `cd web && npm test`: 42 tests passed across 9 files.
+- `cd web && npm run test:e2e`: production build passed; both offline browser tests passed and the LiveKit classroom E2E was skipped because Docker/loopback LiveKit is unavailable. Cross-context presenter follow, hosted behavior, and physical device behavior remain unverified.
+
 ## Bounded classroom data protocol — 2026-12-22
 
 - Replaced classroom Yjs chunk handling with an assembler capped at 8 MiB per update, 16 pending assemblies, 16 MiB total buffered data, and a 15-second expiry. It validates chunk indexes and sizes, scopes message IDs to the sender, and handles duplicate/conflicting chunks without byte-count corruption.
