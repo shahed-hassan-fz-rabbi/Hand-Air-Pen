@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — website usability pass
+
+- Add production-browser coverage for 15 marketing, auth, workspace, and classroom-start routes at 320, 390, 768, 1024, and 1440px; check mobile navigation, page errors, and horizontal overflow.
+- Require an accessible native confirmation dialog before a board is permanently removed from Trash; add coverage for cancel and confirm paths.
+- Clarify that the homepage board art is an example layout, and make team/classroom availability copy match the current hosted-service limits.
+
 ## Unreleased — presenter follow
 
 - Share the classroom camera as a world center and zoom level so students on different screen sizes can follow the same board area.

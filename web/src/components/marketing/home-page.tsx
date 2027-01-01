@@ -50,7 +50,7 @@ export function HomePage() {
               <span>{note.title}</span><span className="absolute bottom-3 left-3 h-px w-7 bg-[#85b7b4] sm:left-4 sm:w-9" />
             </div>
           ))}
-          <div className="absolute bottom-4 left-4 flex items-center gap-2 rounded-xl border border-[#dce8e7] bg-white/95 px-3 py-2 text-[10px] font-medium text-[var(--muted-ink)] shadow-sm sm:bottom-6 sm:left-6 sm:px-4 sm:py-2.5 sm:text-xs"><FileDown size={14} className="text-[var(--accent)]" aria-hidden="true" />A draft saved in your browser</div>
+          <div className="absolute bottom-4 left-4 flex items-center gap-2 rounded-xl border border-[#dce8e7] bg-white/95 px-3 py-2 text-[10px] font-medium text-[var(--muted-ink)] shadow-sm sm:bottom-6 sm:left-6 sm:px-4 sm:py-2.5 sm:text-xs"><FileDown size={14} className="text-[var(--accent)]" aria-hidden="true" />Example board layout</div>
           <div className="absolute bottom-4 right-4 flex h-9 items-center gap-1 rounded-xl border border-[#dce8e7] bg-white p-1 shadow-sm sm:bottom-6 sm:right-6" aria-hidden="true">
             {[MousePointer2, PenLine, Shapes].map((Icon, index) => <span key={index} className={`grid h-7 w-7 place-items-center rounded-lg ${index === 1 ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "text-[var(--muted-ink)]"}`}><Icon size={15} /></span>)}
           </div>

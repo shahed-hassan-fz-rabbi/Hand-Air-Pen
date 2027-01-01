@@ -1,5 +1,15 @@
 # Progress
 
+## 2027-01-01 — Website usability and route audit
+
+| Status | Work |
+| --- | --- |
+| Completed | Added permanent-delete confirmation to the guest workspace Trash flow. Updated homepage preview labeling and clarified public copy about the current team and classroom service limits. |
+| Tested | Production browser smoke checks cover 15 website routes at 320, 390, 768, 1024, and 1440px, include mobile navigation, and report no horizontal overflow or uncaught page errors. A board lifecycle test covers create, star, trash, cancel deletion, and confirm deletion. |
+| Tested | `npm run test:all`: TypeScript and lint pass; 42 unit tests pass; production build passes; 4 Playwright browser tests pass. The LiveKit classroom E2E remains skipped because Docker is unavailable. |
+| Remaining | Physical-device layout checks, hosted auth/cloud and classroom sessions, legal pages, and external service setup still need their required owners/configuration. |
+| Production verified | No. |
+
 ## 2027-01-01 — Presenter viewport follow
 
 | Status | Work |

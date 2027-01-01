@@ -1,5 +1,12 @@
 # Test report
 
+## Website usability pass — 2027-01-01
+
+- Added route/responsive browser coverage for 15 marketing, auth, workspace, and classroom-start routes at 320, 390, 768, 1024, and 1440 CSS pixels. The test checks route response, main heading, horizontal overflow, page errors, and the mobile navigation link to Templates.
+- Added a guest workspace flow test covering board creation, starring, moving to Trash, canceling permanent deletion, and confirming permanent deletion.
+- `cd web && npm run test:all`: TypeScript and ESLint pass; 42 unit tests pass; optimized production build passes; 4 Playwright tests pass. The LiveKit classroom test is skipped because Docker/loopback LiveKit is unavailable.
+- Captured homepage desktop and mobile screenshots in the ignored Playwright output folder. Both layouts were visually inspected after the route checks.
+
 ## Presenter viewport follow — 2027-01-01
 
 - Added a device-size-independent classroom camera payload (world center and zoom), cross-viewport conversion, host debounced viewport broadcasts, guest follow/pause/resume, a request-current-view path, and host “Bring everyone to presenter view.” Manually panning or zooming a guest canvas pauses following; forced host view updates resume it.
