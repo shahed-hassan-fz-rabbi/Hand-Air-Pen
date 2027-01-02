@@ -14,7 +14,12 @@ const siteRoutes = [
   "/auth/sign-in",
   "/auth/sign-up",
   "/auth/forgot-password",
+  "/auth/reset-password",
   "/workspace",
+  "/account",
+  "/account/workspaces",
+  "/invite/accept",
+  "/offline",
   "/classroom/new",
 ];
 
@@ -35,8 +40,15 @@ test("main website routes render without horizontal overflow across screen sizes
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  await page.getByLabel("Open site navigation").click();
-  await page.getByRole("navigation", { name: "Mobile navigation" }).getByRole("link", { name: "Templates" }).click();
+  const menuButton = page.getByLabel("Open site navigation");
+  const menuButtonBounds = await menuButton.boundingBox();
+  expect(menuButtonBounds?.width).toBeGreaterThanOrEqual(44);
+  expect(menuButtonBounds?.height).toBeGreaterThanOrEqual(44);
+  await menuButton.click();
+  const openedNav = page.getByRole("navigation", { name: "Mobile navigation" });
+  const templateLinkBounds = await openedNav.getByRole("link", { name: "Templates" }).boundingBox();
+  expect(templateLinkBounds?.height).toBeGreaterThanOrEqual(44);
+  await openedNav.getByRole("link", { name: "Templates" }).click();
   await expect(page).toHaveURL(/\/templates$/);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 
@@ -86,4 +98,56 @@ test("guest board star, trash, restore and permanent-delete confirmation work", 
   await page.getByRole("button", { name: `Delete ${title} permanently` }).click();
   await page.getByRole("dialog", { name: "Delete this board permanently?" }).getByRole("button", { name: "Delete permanently" }).click();
   await expect(page.getByRole("heading", { name: "Nothing in the trash" })).toBeVisible();
+});
+
+test("workspace, board, and classroom start controls fit phone through desktop widths", async ({ page }, testInfo) => {
+  const viewports = [
+    { width: 320, height: 780 },
+    { width: 390, height: 844 },
+    { width: 768, height: 1024 },
+    { width: 844, height: 390 },
+    { width: 1024, height: 768 },
+    { width: 1440, height: 900 },
+  ];
+  for (const { width, height } of viewports) {
+    await page.setViewportSize({ width, height });
+
+    await page.goto("/workspace");
+    await expect(page.getByRole("heading", { name: "Your workspace" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^(New|New board)$/ })).toBeVisible();
+    if ([320, 768, 1440].includes(width)) await page.screenshot({ path: testInfo.outputPath(`workspace-${width}.png`) });
+
+    await page.goto("/board/new");
+    await expect(page).toHaveURL(/\/board\/[a-f0-9-]+$/i);
+    const tools = page.getByRole("toolbar", { name: "Whiteboard tools" });
+    await expect(tools).toBeVisible();
+    await expect(tools.getByRole("button", { name: "Pen, P" })).toBeVisible();
+    const boardLayout = await page.evaluate(() => {
+      const selectors = [".board-shell > header", ".board-header-actions", ".board-tools"];
+      return selectors.map((selector) => {
+        const element = document.querySelector<HTMLElement>(selector);
+        if (!element) return { selector, left: 0, right: 0, clientWidth: 0, scrollWidth: 0, missing: true };
+        const rect = element.getBoundingClientRect();
+        return { selector, left: rect.left, right: rect.right, clientWidth: element.clientWidth, scrollWidth: element.scrollWidth, overflowX: getComputedStyle(element).overflowX, missing: false };
+      });
+    });
+    for (const layout of boardLayout) {
+      expect(layout.missing, `${layout.selector} should exist at ${width}px`).toBe(false);
+      expect(layout.left, `${layout.selector} should start in the viewport at ${width}px`).toBeGreaterThanOrEqual(-1);
+      expect(layout.right, `${layout.selector} should end in the viewport at ${width}px`).toBeLessThanOrEqual(width + 1);
+    }
+    const headerActions = boardLayout.find((layout) => layout.selector === ".board-header-actions");
+    if (headerActions && headerActions.scrollWidth > headerActions.clientWidth + 1) {
+      expect(["auto", "scroll"], `board actions should be reachable by scrolling at ${width}px`).toContain(headerActions.overflowX);
+    }
+    if ([320, 768, 1440].includes(width)) await page.screenshot({ path: testInfo.outputPath(`board-${width}.png`) });
+
+    await page.goto("/classroom/new");
+    await expect(page.getByRole("heading", { name: "Start a live class" })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Display name" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Start classroom" })).toBeVisible();
+    const documentWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(documentWidth, `classroom start should not overflow at ${width}px`).toBeLessThanOrEqual(width + 1);
+    if (width === 320) await page.screenshot({ path: testInfo.outputPath("classroom-start-320.png") });
+  }
 });

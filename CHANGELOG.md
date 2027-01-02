@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — responsive web layout pass
+
+- Increase mobile navigation tap targets to at least 44px.
+- Expand responsive browser checks across 20 website/app routes, including workspace, board editor, auth/account routes, offline page, and classroom start at phone, tablet, landscape, and desktop sizes.
+- Capture mobile, tablet, and desktop workspace/whiteboard screenshots; verify compact landscape toolbars remain reachable through horizontal scrolling.
+
 ## Unreleased — session-aware website navigation
 
 - Connect the marketing header to Supabase session changes. Guests see Sign in/Create account; signed-in users see Workspace, Account settings, and Sign out.

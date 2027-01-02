@@ -1,5 +1,14 @@
 # Progress
 
+## 2027-01-01 — Responsive web layout pass
+
+| Status | Work |
+| --- | --- |
+| Completed | Increased the mobile navigation trigger and menu rows to 44px minimum touch targets. Expanded responsive browser coverage to the homepage, public pages, auth routes, account routes, invitations, offline page, workspace, whiteboard, and classroom start. |
+| Tested | 20 routes at 320, 390, 768, 1024, and 1440px. Workspace, whiteboard, and classroom start also passed at 320×780, 390×844, 768×1024, 844×390 landscape, 1024×768, and 1440×900. TypeScript and ESLint pass; 42 unit tests pass; production build passes; 5 Playwright tests pass and 1 LiveKit test is skipped without Docker. |
+| Remaining | Physical Android/iOS checks, authenticated account screens, and the live classroom with real devices still need device and hosted-service verification. |
+| Production verified | No. |
+
 ## 2027-01-01 — Session-aware website navigation
 
 | Status | Work |

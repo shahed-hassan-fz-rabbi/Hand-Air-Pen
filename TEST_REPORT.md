@@ -1,5 +1,13 @@
 # Test report
 
+## Responsive web layout pass — 2027-01-01
+
+- Increased the mobile navigation button and menu row hit areas to at least 44px.
+- Expanded route smoke coverage to 20 public, auth, workspace, account, invite, offline, and classroom-start routes at 320, 390, 768, 1024, and 1440px. Added core workspace, whiteboard, and classroom-start layout checks at 320×780, 390×844, 768×1024, 844×390 landscape, 1024×768, and 1440×900.
+- Captured and reviewed mobile workspace, whiteboard, and classroom-start screenshots. Board header/tools stay inside the viewport; short landscape toolbars remain horizontally scrollable instead of clipping controls.
+- `cd web && npm run test:all`: TypeScript and ESLint passed; 42 unit tests passed; production build passed; 5 Playwright tests passed and 1 LiveKit E2E was skipped because Docker/loopback LiveKit was unavailable.
+- Physical Android/iOS behavior, authenticated account screens, and real-device classroom behavior remain unverified.
+
 ## Session-aware website navigation — 2027-01-01
 
 - Added responsive navbar behavior for guest and signed-in Supabase sessions, including account/workspace links and sign-out. Added a pending-session state to avoid briefly presenting guest actions while an existing session is checked.
